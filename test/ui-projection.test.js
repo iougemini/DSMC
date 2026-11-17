@@ -96,3 +96,25 @@ test('已暂停的域名在服务端渲染里带上 data-alert 标记', () => {
   const html = generateHTML(sampleDomains(), true);
   assert.match(html, /data-alert="1"/);
 });
+
+test('probeState 投影到客户端 —— 抽屉据此区分无接口与查询异常', () => {
+  // 这一层漏字段不会报错：页面 200、无 JS 异常，只是抽屉里只能显示通用文案，
+  // 「没有接口」和「这次没查成功」看起来又是同一件事
+  const domains = sampleDomains().concat([{
+    name: 'gone.fs.kg',
+    username: 'acct',
+    registrar: 'SEUS Community',
+    registrationDate: 'Unknown',
+    expirationDate: 'Auto-Renewal',
+    isFree: true,
+    plan: 'Free Website',
+    nameServers: [],
+    probeState: 'unregistered'
+  }]);
+  const data = extractData(generateHTML(domains, true));
+  const gone = data.domains.find(d => d.name === 'gone.fs.kg');
+
+  assert.equal(gone.probeState, 'unregistered', 'probeState 没进投影');
+  // 兜底的 Auto-Renewal 不该盖掉"注册局无记录"
+  assert.equal(gone.status.key, 'unregistered');
+});

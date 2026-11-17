@@ -70,6 +70,46 @@ test('normalizeDomains 透传 pending', () => {
   assert.equal(d.account, '主账户');
 });
 
+test('statusOf 把「没接口」和「查询异常」分成两个状态', () => {
+  // 两者都带 whoisError，但处理动作完全不同：一个去手工填，一个去重试。
+  // 混成一句「查询异常」，用户会反复点刷新等一个永远不会来的结果
+  const noIface = statusOf({
+    whoisError: 'WHOIS proxy not configured',
+    probeState: 'unsupported',
+    expirationDate: 'Unknown'
+  });
+  assert.equal(noIface.key, 'no-interface');
+  assert.equal(noIface.label, '无接口');
+  assert.equal(noIface.tone, 'neutral');
+
+  const failed = statusOf({ whoisError: 'RDAP HTTP 503', probeState: 'error', expirationDate: 'Unknown' });
+  assert.equal(failed.key, 'error');
+  assert.equal(failed.label, '查询异常');
+});
+
+test('已有到期日时，「无接口」不该盖掉临期提醒', () => {
+  // 手工填过到期日的域名，查不到不代表状态未知 —— 三天后到期仍然要先说
+  const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  const st = statusOf({ probeState: 'unsupported', expirationDate: soon });
+  assert.equal(st.key, 'expiring');
+  assert.notEqual(st.key, 'no-interface');
+});
+
+test('注册局无记录优先于自动续期兜底', () => {
+  // 平台回 nomatch 时我们仍会带上元数据兜底（renew: auto → "Auto-Renewal"），
+  // 对自有域名来说那条兜底是假象：域名已经不在注册局了
+  const st = statusOf({ probeState: 'unregistered', isFree: true, expirationDate: 'Auto-Renewal' });
+  assert.equal(st.key, 'unregistered');
+  assert.equal(st.label, '注册局无记录');
+  assert.equal(st.tone, 'danger');
+});
+
+test('normalizeDomains 透传 probeState', () => {
+  const [d] = normalizeDomains([{ name: 'a.com', probeState: 'unregistered', expirationDate: 'Auto-Renewal' }]);
+  assert.equal(d.probeState, 'unregistered');
+  assert.equal(d.status.key, 'unregistered');
+});
+
 test('icon 对未知名字返回空 svg 而不是崩', () => {
   const svg = icon('not-exist', 16);
   assert.match(svg, /^<svg/);
@@ -269,4 +309,54 @@ test('友情链接：名称里的引号不会截断属性', () => {
   });
   assert.ok(html.includes('&quot;引号&quot;'));
   assert.ok(!html.includes('带"引号"'));
+});
+
+/* ---------------- 页脚：免费域名服务商 ---------------- */
+
+const PROVIDERS = [
+  { label: 'DigitalPlat', url: 'https://domain.digitalplat.org/' },
+  { label: 'DNSHE', url: 'https://www.dnshe.com/' }
+];
+
+test('服务商一排：没有友链也照样渲染（新装站点的常态）', () => {
+  const html = footerHtml({ project: TEST_PROJECT, providers: PROVIDERS });
+  assert.ok(html.includes('class="site-friendbar"'), '缺外框');
+  assert.ok(html.includes('免费域名</b>'), '缺分组标题');
+  assert.ok(html.includes('href="https://www.dnshe.com/"'));
+  assert.ok(!html.includes('友情链接'), '没配友链就不该出现这一排');
+});
+
+test('服务商一排排在版权信息上方，且与友链分两排', () => {
+  const html = footerHtml({
+    project: TEST_PROJECT,
+    friends: [{ label: '域名导航', url: 'https://dn.example.com' }],
+    providers: PROVIDERS
+  });
+  const friendRow = html.indexOf('友情链接</b>');
+  const providerRow = html.indexOf('免费域名</b>');
+  const lineAt = html.indexOf('class="sf-line"');
+
+  assert.ok(friendRow > 0 && providerRow > friendRow, '服务商一排要排在友链之后');
+  assert.ok(providerRow < lineAt, '两排都要在版权信息上方');
+  // 两排共用同一个外框，边线只画一次，否则会挤出一条双线
+  assert.equal(html.match(/class="site-friendbar"/g).length, 1);
+});
+
+test('服务商链接与友链重复时按 href 去重，友链优先', () => {
+  const html = footerHtml({
+    project: TEST_PROJECT,
+    friends: [{ label: '我加的 DNSHE', url: 'https://www.dnshe.com/' }],
+    providers: PROVIDERS
+  });
+  assert.equal(html.match(/href="https:\/\/www\.dnshe\.com\/"/g).length, 1);
+  assert.ok(html.includes('我加的 DNSHE'), '保留用户自己写的标签');
+});
+
+test('服务商一排：伪协议同样被拦掉', () => {
+  const html = footerHtml({
+    project: TEST_PROJECT,
+    providers: [{ label: '坏', url: 'javascript:alert(1)' }, { label: '好', url: 'https://ok.example.com/' }]
+  });
+  assert.ok(!html.includes('javascript:'));
+  assert.ok(html.includes('https://ok.example.com/'));
 });

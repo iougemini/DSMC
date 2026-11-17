@@ -278,6 +278,75 @@ export function parseWhoisText(text) {
 }
 
 /**
+ * 解析 S.eus 的 /api/whois 响应。
+ *
+ * 响应不是 RDAP 也不是 WHOIS 文本，是自家格式：
+ *   { state: 'found',       fqdn, fields: [{ k, v }, ...] }
+ *   { state: 'nomatch',     fqdn, registrable: true }
+ *   { state: 'unsupported' }
+ *
+ * 三种 state 必须分开映射，混成一个布尔值会直接把用户带偏：
+ *   found        → registered: true
+ *   nomatch      → registered: false（这个后缀在它的目录里，但名字没人注册）
+ *   unsupported  → unsupported: true（这个后缀根本不在它的目录里）
+ *
+ * 最后一种最容易被写错成"未注册"。S.eus 是 BYOS 平台，目录会随用户接入的父域
+ * 增减；它说不支持某个后缀，只说明"这事不归它管"，绝不代表域名不存在。
+ *
+ * 另外 fields 里有些条目只有 img 没有 v（邮箱用 base64 SVG 图片防爬），
+ * 只认非空 v，别把空字符串当值。
+ */
+export function parseSeus(data, expectedDomain) {
+  if (!data || typeof data !== 'object') return null;
+
+  if (data.state === 'unsupported') {
+    return { unsupported: true, status: 'unsupported', source: 'seus' };
+  }
+  if (data.state === 'nomatch') {
+    return { registered: false, status: 'not-registered', source: 'seus' };
+  }
+  if (data.state !== 'found') return null;
+
+  // 回显校验：接口把 fqdn 带回来了，对不上就是拿错了数据
+  if (expectedDomain && data.fqdn) {
+    const norm = value => String(value).trim().toLowerCase().replace(/\.$/, '');
+    if (norm(data.fqdn) !== norm(expectedDomain)) {
+      return {
+        error: `SEUS 返回了另一个域名的数据（请求 ${expectedDomain}，返回 ${data.fqdn}），已丢弃`
+      };
+    }
+  }
+
+  const fields = Array.isArray(data.fields) ? data.fields : [];
+  const keyOf = f => (f && f.k ? String(f.k).toLowerCase() : '');
+  const hasValue = f => Boolean(f && f.v && String(f.v).trim());
+
+  const one = keys => {
+    for (const k of keys) {
+      const hit = fields.find(f => keyOf(f) === k && hasValue(f));
+      if (hit) return String(hit.v).trim();
+    }
+    return null;
+  };
+  // Nameserver 是重复 key 的多条记录，必须全收 —— 只取第一条会漏掉备用 NS
+  const many = key => fields
+    .filter(f => keyOf(f) === key && hasValue(f))
+    .map(f => String(f.v).trim().toLowerCase());
+
+  const statuses = many('domain status');
+
+  return {
+    registered: true,
+    registrar: one(['registrar']) || 'SEUS Community',
+    registrationDate: toYmd(one(['creation date', 'created', 'registration date'])) || 'Unknown',
+    ...expiryOf(toYmd(one(['registry expiry date', 'expiry date', 'expiration date']))),
+    nameServers: many('nameserver').slice(0, 12),
+    status: statuses.length ? statuses.join(', ') : 'active',
+    source: 'seus'
+  };
+}
+
+/**
  * 返回纯文本的查询类型。
  * whois-http 是"WHOIS 文本走 HTTP"（FurryBox），响应不是 JSON，
  * 不能塞进 JSON.parse 那条路 —— 那样只会得到"可能被 WAF 拦截"这种误导性报错。
@@ -288,7 +357,8 @@ const PARSERS = {
   rdap: parseRdap,
   dnshe: parseDnshe,
   whois: parseWhoisText,
-  'whois-http': parseWhoisText
+  'whois-http': parseWhoisText,
+  seus: parseSeus
 };
 
 // DigitalPlat 的 RDAP 前置了 Cloudflare WAF：用 curl 默认 UA 会拿到 403 Challenge Page，

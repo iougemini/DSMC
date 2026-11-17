@@ -4,7 +4,83 @@
 
 > 🚀 **v2 里程碑**：从 `2.0.0` 起，项目进入 **模块化架构** 开发阶段。`v1` 及之前为单文件 `workers.js` 历史版本。
 
-## [2.10.0] - 2026-11-17
+## [2.12.0] - 2026-11-17
+
+> 起因：用户加了 S.eus 的 `wi.fs.kg`，能查到到期日，但抽屉里「注册商」是 `Unknown`、
+> 「名称服务器」是「未获取」。顺着查下去发现不只是显示问题 —— 那条到期日也是错的。
+> 设计说明见 `docs/design/DSMC-V2.12.0.md`。
+
+### 新增
+
+- 🔗 **页脚「免费域名」一排** - 友情链接下面自动列出当前生效的免费域名服务商官网
+  （DigitalPlat / DNSHE / Doma.in / FurryBox / S.eus / Yunamo / pp.ua / eu.org /
+  is-a.dev / js.org / HE.net）。**不需要配置**：来源是免费域名注册表，按服务商去重，
+  加一条新后缀页脚自动多一个链接
+- 📮 **注册表里的 `homepage` 字段** - 服务商换域名时可以在 KV / 环境变量里覆盖，
+  不用等下一次发版
+
+### 修复
+
+- 🐞 **免费域名的「注册商」显示 `Unknown`** - `wi.fs.kg` 这类平台自切的命名空间，
+  通用 WHOIS 代理查不到注册商。注册表里明明写着服务商是谁，却一路兜到 `Unknown`。
+  现在添加、渲染、回写三条路径都优先用注册表的值（用户手工填的仍然排第一）
+- 🐞 **到期日是父域的，不是这条域名的** - 同一个根因的隐藏版本：代理查的是
+  `fs.kg` 在 `.kg` 注册局的记录，返回 2029-10-25；S.eus 的真实值是 2029-10-29。
+  一个看起来完全正常的错数字，比 `Unknown` 危险得多
+- 🐞 **旧缓存会继续错 7 天** - 后缀加进表之前写下的代理缓存一直有效。现在读到
+  「来源是代理 + 该后缀已归免费域名表管」就跳过缓存重查一次，之后写入的是
+  `seus` / `rdap` / `dnshe` 等来源，不会反复失效
+- 🐞 **刷新会把注册商擦回 `Unknown`** - `syncCustomDomainFromLookup` 没带注册表兜底，
+  回写时把刚补好的注册商又写没了
+- 🐞 **免费域名没查到实时结果时「数据来源」整行消失** - 现在兜底标「内置注册表」
+- 🐞 **CHANGELOG 里 `2.10.0` 的标题被吃掉了** - 补回来（上一轮用 Edit 改小标题时漏带）
+
+### 内部
+
+- `mergeCustomDomainRecord(local, live, freeInfo)` 新增第三个参数，`pick` 改成可变参数
+- `FreeDomainManager.providerLinks()` 与 `PROVIDER_HOMEPAGES` 集中管理服务商官网
+- 页脚两排共用 `.site-friendbar` 外框，边线只画一次
+
+## [2.11.0] - 2026-11-17
+
+> 起因：对比一个公共 whois 查询站的设计后，补上「查不到」与「没得查」的语义区分；
+> 同时接入 S.eus（BYOS 平台）的 5 个后缀。设计说明见 `docs/design/DSMC-V2.11.0.md`。
+
+### 新增
+
+- 🏷️ **S.eus 5 个后缀** - `bg5.net` / `fs.kg` / `is-a.si` / `nastu.net` / `us.mw`，
+  走 `https://s.eus/api/whois?domain={domain}`，JSON 响应
+- 🏷️ **Yunamo 的 `loc.cc`** - 平台（`yunamo.com`）切给用户注册三级名。**只做识别不挂查询**：
+  `/whois/{domain}` 是 Vite SPA 空壳，`/api/domains/{domain}` 要认证，没有可用的公开接口
+- 🏷️ **`furry.box`** - FurryBox 自己的父域也补进表里（用户注册的是 `xxx.furry.box`）
+- 🔌 **新的查询类型 `seus`** - 用 `state` 字段区分 `found` / `nomatch` / `unsupported`
+  三种情况，与 RDAP 的 404、WHOIS 的正文判定都不同
+- 🚦 **查询结论分成四类（`probeState`）** - `ok` 查到了 / `unregistered` 注册局明确
+  说没有 / `unsupported` 这个后缀没有接口 / `error` 查询本身失败
+- 🎫 **两个新徽标** - 「注册局无记录」（danger）与「无接口」（neutral），
+  和原来的「查询异常」分开
+
+### 修复
+
+- 🐞 **「没有接口」被说成「查询异常」** - 用户加一个 `.es` 之类的域名，代理返回空就
+  显示"查询异常"，他会以为是网络抖动反复点刷新，而真相是"这个后缀就是不支持"。
+  两者的正确动作不同：一个去手工填，一个去重试
+- 🐞 **注册局说没记录时仍显示「自动续期」** - 查不到会回退到注册表元数据
+  （`renew: auto` → `Auto-Renewal`），对自有域名来说这条兜底是假象：
+  域名已经不在注册局了，界面却在说"自动续期"
+- 🐞 **S.eus 查到的数据写不进自定义域名** - `LIVE_SOURCES` 白名单漏了 `seus`，
+  表现是"点了刷新，到期日还是旧的"，且不报错
+- 🐞 **`unsupported` 会让缓存每次都失效重查** - 兜底值陈旧检查只认
+  `liveLookup` / `lookupError` / `lookupSkipped`，漏了 `probeState`，
+  导致每次读缓存都打一次必然失败的接口
+
+### 内部
+
+- 查询类型白名单改为从 `FreeDomainLookup.supportedTypes` 派生，不再在 `handlers.js`
+  里另抄一份 —— 两处维护必然漂移，新加类型会"配了也存不进去"
+
+
+## [2.10.0] - 2026-11-16
 
 > 起因：用户给了两家免费域名平台的资料 —— Doma.in 的 13 个扩展名（共用
 > `rdap.cctld.com`）和 FurryBox 的 6 个后缀（`whois.furry.box`，WHOIS 文本走 HTTP）。

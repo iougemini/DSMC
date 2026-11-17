@@ -29,6 +29,9 @@ export const LOOKUP_ENDPOINTS = {
   // FurryBox：WHOIS 文本走 HTTP，不是 43 端口。未注册也返回 200 +
   // "Domain not registered."，所以不能靠状态码判断，得靠正文。
   furrybox: 'https://whois.furry.box/{domain}',
+  // S.eus：JSON 接口，用 state 区分三种情况（found / nomatch / unsupported）。
+  // 注意它**不接受 apex 查询**：查 fs.kg 本身会 502，只能查 xxx.fs.kg。
+  seus: 'https://s.eus/api/whois?domain={domain}',
   // ip6.arpa 的反向解析区没有逐区 WHOIS：IANA RDAP 只覆盖 arpa 本身与 RIR 级委派
   // （ip6.arpa / d.f.ip6.arpa 这类），用户自己的 /48、/64 反向区一律 404。
   // 见 DEFAULT_SUFFIXES 里 ip6.arpa 条目的注释，这里保留端点仅作排查用。
@@ -40,7 +43,8 @@ export const LOOKUP_LABELS = {
   rdap: 'RDAP',
   dnshe: 'DNSHE API',
   whois: 'WHOIS / TCP',
-  'whois-http': 'WHOIS / HTTP'
+  'whois-http': 'WHOIS / HTTP',
+  seus: 'SEUS API'
 };
 
 /** 配置来源的展示名 */
@@ -48,6 +52,33 @@ export const SOURCE_LABELS = {
   builtin: '内置',
   env: '环境变量',
   kv: 'KV 配置'
+};
+
+/**
+ * 各服务商的官网地址。
+ *
+ * 键是 **provider 而不是后缀**：一个服务商常常同时提供十几个后缀
+ * （DigitalPlat 5 个、DNSHE 10 个、Doma.in 13 个），按后缀列会在页脚里
+ * 重复十几次同一个链接。
+ *
+ * 页脚的「免费域名」一排直接由这张表 + 当前生效的条目生成，所以新增一个后缀
+ * 时只要 provider 名对得上，官网链接就自动出现，不用再改一遍页脚。
+ * 地址写错比不写更糟，所以每一条都是打开过确认的，不是按名字拼的。
+ */
+export const PROVIDER_HOMEPAGES = {
+  'eu.org': 'https://nic.eu.org/',
+  'is-a.dev': 'https://www.is-a.dev/',
+  'JS.ORG': 'https://js.org/',
+  // ip6.arpa 的免费委派是 HE.net 的 tunnel broker 提供的，不是 IANA 自己
+  'Hurricane Electric': 'https://dns.he.net/',
+  'pp.ua': 'https://pp.ua/',
+  'DigitalPlat': 'https://domain.digitalplat.org/',
+  'DNSHE': 'https://www.dnshe.com/',
+  'Doma.in': 'https://doma.in/',
+  'FurryBox': 'https://furry.box/',
+  'S.eus': 'https://s.eus/',
+  // loc.cc 是 Yunamo 的免费后缀，官网站点是 yunamo.com
+  'Yunamo': 'https://yunamo.com/'
 };
 
 /**
@@ -63,9 +94,29 @@ export const CCTLD_SUFFIXES = [
   'edu.ax'
 ];
 
-/** FurryBox 的 6 个免费扩展名，WHOIS 文本走 HTTP */
+/**
+ * FurryBox 的免费扩展名，WHOIS 文本走 HTTP。
+ *
+ * `furry.box` 是平台自己的父域：用户注册的是 `xxx.furry.box`，所以它和那六个
+ * 后缀一样属于「平台自切的命名空间」。apex 查询（`whois.furry.box/furry.box`）
+ * 会返回父域自己的记录或 not found，两种情况都不会崩。
+ */
 export const FURRYBOX_SUFFIXES = [
-  'paw.fm', 'site.tv', 'end.ac', 'qwq.name', 'xwx.me', 'owo.name'
+  'paw.fm', 'site.tv', 'end.ac', 'qwq.name', 'xwx.me', 'owo.name', 'furry.box'
+];
+
+/**
+ * S.eus（SEUS Community）当前接管的父域。
+ *
+ * 这是 BYOS（bring your own suffix）平台：用户把自己持有的域名接进来当可注册的
+ * 二级后缀用，所以这份目录**是活的**，随时会增减。这里列的是 2026-11 实测在册的
+ * 五个；平台新增的后缀本站不会自动认出来，需要在管理页面或 KV 里补。
+ *
+ * 只在查询返回 unsupported 时才说明"目录变了"——不能拿这份静态表当真相，
+ * 否则平台新接一个后缀，本站会把它当普通域名去查 WHOIS 代理。
+ */
+export const SEUS_SUFFIXES = [
+  'bg5.net', 'fs.kg', 'is-a.si', 'nastu.net', 'us.mw'
 ];
 
 /**
@@ -333,7 +384,48 @@ export const DEFAULT_SUFFIXES = [
     provider: 'FurryBox',
     note: '免费域名（FurryBox 社区）',
     lookup: { type: 'whois-http', endpoint: LOOKUP_ENDPOINTS.furrybox }
-  }))
+  })),
+
+  // ── S.eus：BYOS 平台，注册时间/到期日由平台记录 ──────────────────
+  //
+  // 实测 wi.fs.kg：2026-10-29 注册、2029-10-29 到期（三年期），
+  // 所以这些名字**会过期**，renew 用 auto 而不是 permanent。
+  //
+  // 这条记录的权威性只在平台内部：注册局（.kg 是 .kg 注册局）只登记到 fs.kg
+  // 这一层，查 foo.fs.kg 注册局会回 No Object Found。所以平台返回 nomatch 时
+  // 不能当成"未注册"上报 —— 见 free-domain-lookup 里的 parseSeus 注释。
+  ...SEUS_SUFFIXES.map(suffix => ({
+    suffix,
+    category: 'free',
+    registrar: 'SEUS Community',
+    renew: 'auto',
+    parentRegistered: null,
+    provider: 'S.eus',
+    note: '免费域名（S.eus 社区，平台记录）',
+    lookup: { type: 'seus', endpoint: LOOKUP_ENDPOINTS.seus }
+  })),
+
+  // ── Yunamo：只做识别，不挂查询 ──────────────────────────────────
+  //
+  // 平台（yunamo.com，开源在 nodeloc/yunamo）把 loc.cc 切给用户注册三级名，
+  // 但它**没有可用的公开查询接口**：
+  //   - GET /whois/{domain}      是 Vite SPA 页面，HTML 是空壳，数据由前端拉
+  //   - GET /api/domains/{domain} 返回 {"error":"Unauthorized"}
+  // 抓 HTML 解析在这里是行不通的 —— 服务端拿到的是没有数据的骨架。所以只做
+  // 识别，让它在界面上显示「自动续期」，而不是挂一个必然失败或必然解析空的查询。
+  //
+  // 实测 hello-world.loc.cc：注册 2026-10-20、到期 2126-10-20（100 年期）。
+  // 2126 不触发永久判定（阈值 2900），会显示成"还有三万多天"——那是真实记录，
+  // 不是 bug。要显示得更顺眼得给平台单独加"百年期"语义，本轮不做。
+  {
+    suffix: 'loc.cc',
+    category: 'free',
+    registrar: 'Yunamo',
+    renew: 'auto',
+    parentRegistered: null,
+    provider: 'Yunamo',
+    note: '免费域名（Yunamo 社区，平台未提供公开查询接口）'
+  }
 ];
 
 const RENEW_MODES = new Set(['permanent', 'auto', 'manual']);
@@ -371,6 +463,11 @@ function normalizeEntry(input) {
     parentRegistered: raw.parentRegistered || null,
     provider: raw.provider || raw.registrar || 'Unknown',
     note: raw.note || raw.description || '',
+    // 官网地址优先取条目自己写的，没有再按 provider 查表。留这个字段是为了
+    // KV / 环境变量里能覆盖：服务商换了域名，不用等下一次发版
+    homepage: typeof raw.homepage === 'string' && /^https?:\/\//i.test(raw.homepage.trim())
+      ? raw.homepage.trim()
+      : null,
     lookup,
     disabled: raw.disabled === true
   };
@@ -509,6 +606,34 @@ export class FreeDomainManager {
       .filter(Boolean)
       .map(entry => ({ ...entry }))
       .sort((a, b) => a.suffix.localeCompare(b.suffix));
+  }
+
+  /**
+   * 当前生效的服务商官网列表，供页脚「免费域名」一排使用。
+   *
+   * 按 Map 的插入顺序（= 内置表里的书写顺序）输出，不走 list() 的字母序 ——
+   * 字母序会把 DNSHE、DigitalPlat 这些主力排到 pp.ua 后面，看着像随手堆的。
+   * 同 provider 只出一条，禁用条目跳过，没配官网的跳过。
+   *
+   * @returns {Array<{label: string, url: string}>}
+   */
+  providerLinks() {
+    const seen = new Set();
+    const links = [];
+
+    for (const entry of this.domains.values()) {
+      if (!entry || entry.disabled) continue;
+      const provider = entry.provider;
+      if (!provider || provider === 'Unknown' || seen.has(provider)) continue;
+
+      const url = entry.homepage || PROVIDER_HOMEPAGES[provider];
+      if (!url) continue;
+
+      seen.add(provider);
+      links.push({ label: provider, url });
+    }
+
+    return links;
   }
 
   /** 生效条目数（不含禁用项） */

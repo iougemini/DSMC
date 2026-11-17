@@ -44,6 +44,9 @@ function pill(d) {
 
 function expLabel(d) {
   if (d.status.key === 'permanent') return '永久';
+  // 注册局说没这条记录、或这个后缀根本没接口时，兜底出来的「自动续期」
+  // 是个假象。到期列留空，让徽标去说明真实情况
+  if (d.status.key === 'unregistered' || d.status.key === 'no-interface') return '—';
   return fmtDate(d.expirationDate);
 }
 
@@ -1079,10 +1082,15 @@ export function aboutView(model) {
           '<li><b>Cloudflare API</b>读取各账户的 Zone 列表与套餐信息，只依赖 Zone:Read 权限。</li>' +
           '<li><b>DigitalPlat RDAP</b><code>rdap.digitalplat.org</code>，覆盖 us.kg / dpdns.org / xx.kg / qzz.io / qd.je。</li>' +
           '<li><b>Doma.in RDAP</b><code>rdap.cctld.com</code>，覆盖 wz.org / wz.io / co.lu / cc.ag / edu.ax 等 13 个扩展名。</li>' +
-          '<li><b>FurryBox WHOIS</b><code>whois.furry.box</code>，覆盖 site.tv / owo.name / paw.fm 等 6 个后缀，走 HTTP 纯文本。</li>' +
+          '<li><b>FurryBox WHOIS</b><code>whois.furry.box</code>，覆盖 site.tv / owo.name / paw.fm / furry.box 等 7 个后缀，走 HTTP 纯文本。</li>' +
+          '<li><b>S.eus API</b><code>s.eus/api/whois</code>，BYOS 平台，当前覆盖 fs.kg / bg5.net / is-a.si / nastu.net / us.mw。目录会随平台变化。</li>' +
+          '<li><b>Yunamo</b><code>yunamo.com</code>，覆盖 loc.cc。平台没有公开查询接口（<code>/whois/{domain}</code> 是前端渲染的空壳，<code>/api/domains/{domain}</code> 需要认证），只做识别。</li>' +
           '<li><b>DNSHE WHOIS API</b><code>api005.dnshe.com</code>，覆盖 us.ci / cc.cd / new.tg 等 10 个后缀，按 IP 限速。</li>' +
           '<li><b>pp.ua WHOIS</b><code>whois.pp.ua:43</code>，通过 TCP 直接查询注册局原始文本。</li>' +
           '<li><b>通用 WHOIS 代理</b>其余域名走 <code>WHOIS_PROXY</code>，未配置时按「未知」处理。</li>' +
+          // 这条不是"又一个数据源"，而是"哪个数据源都靠不住时的兜底"，
+          // 放在最后刚好：用户看到「注册商 Unknown」时能在这里找到解释
+          '<li><b>注册商兜底</b>免费域名列表里的域名，注册商直接取注册表里的服务商，不依赖上面任何接口。平台自切的命名空间（<code>wi.fs.kg</code>、<code>xxx.loc.cc</code>）通用代理查不到注册商，还会返回父域的到期日。</li>' +
         '</ul>' +
         '<p class="hint" style="margin-top:10px">所有查询结果写入 KV 缓存 7 天；第三方接口失败只降级、不报错，不影响页面可用性。</p>' +
         '</div>' +

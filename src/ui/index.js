@@ -26,6 +26,8 @@ export function generateHTML(domains, isAdmin, extras = {}) {
       version: CONFIG.VERSION,
       project: PROJECT,
       freeDomains: manager ? manager.listAll() : [],
+      // 页脚「免费域名」一排：由注册表自动生成，用户不用手工维护服务商清单
+      providers: manager ? manager.providerLinks() : [],
 
       // 管理页需要的数据：账户 / DNSHE 凭证 / 设置 / 通知
       accounts: keyManager ? keyManager.getAllAccounts() : [],

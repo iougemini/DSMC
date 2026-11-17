@@ -38,12 +38,25 @@ export function hasUsableExpiry(record) {
  *
  * @param {object} local KV 里的自定义域名记录
  * @param {object|null} live 实时查询结果（可为 null）
+ * @param {object|null} freeInfo 免费域名注册表里的元数据（getInfo 的结果，可为 null）
+ *        —— 免费域名的「注册商」其实是**服务商**，注册表里就有，不该依赖查询结果。
+ *        WHOIS 代理对 .fs.kg / .loc.cc 这类平台自切的命名空间多半查不到注册商，
+ *        以前会一路兜到 'Unknown'，页面上就是「注册商 Unknown」配一个真实的到期日。
+ *        注册表里有值就用它，这条规则对「添加」和「渲染」两条路径同时生效。
  * @returns {{registrar: string, registrationDate: string, expirationDate: string,
  *   isPermanent: boolean, nameServers: string[], dataSource: string|null,
  *   lookupStatus: 'ok'|'manual'|'missing', lookupError: string|null, pending: boolean}}
  */
-export function mergeCustomDomainRecord(local = {}, live = null) {
-  const pick = (first, second) => knownValue(first) || knownValue(second) || 'Unknown';
+export function mergeCustomDomainRecord(local = {}, live = null, freeInfo = null) {
+  // 按顺序取第一个有意义的值。可变参数是为了让 registrar 能多一层兜底，
+  // 而到期日仍然只有两个来源（实时 / 本地）
+  const pick = (...values) => {
+    for (const value of values) {
+      const known = knownValue(value);
+      if (known) return known;
+    }
+    return 'Unknown';
+  };
 
   const expirationDate = pick(live && live.expirationDate, local.expirationDate);
   const isPermanent = Boolean(
@@ -62,7 +75,9 @@ export function mergeCustomDomainRecord(local = {}, live = null) {
 
   let dataSource = null;
   if (manualOnly) dataSource = 'manual';
-  else dataSource = liveSource || localSource || null;
+  // 免费域名至少还有注册表元数据可用，所以没查到实时结果时标「内置注册表」
+  // 而不是留空 —— 留空会让抽屉里的「数据来源」一行整个消失
+  else dataSource = liveSource || localSource || (freeInfo ? 'registry' : null);
 
   // 只有"确实没数据"时才把查询错误暴露给页面。查到东西还挂个错误提示，
   // 用户会以为这条数据不可信
@@ -83,7 +98,10 @@ export function mergeCustomDomainRecord(local = {}, live = null) {
     : null;
 
   return {
-    registrar: pick(live && live.registrar, local.registrar),
+    // 顺序：实时查询 > 用户手工填的 > 免费域名注册表。
+    // 手工值排在注册表前面，是因为用户把它改成了别的写法（比如登记的实际注册商），
+    // 这时注册表里的服务商名反而会把他的修改盖掉
+    registrar: pick(live && live.registrar, local.registrar, freeInfo && freeInfo.registrar),
     registrationDate: pick(live && live.registrationDate, local.registrationDate),
     expirationDate,
     isPermanent,

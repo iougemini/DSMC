@@ -53,7 +53,13 @@ export function fmtDate(value) {
 }
 
 export function statusOf(d) {
-  if (d.whoisError) return { key: 'error', label: '查询异常', tone: 'danger', group: 'pending', days: null };
+  // 「无接口」比「查询异常」更具体，但只在没有可用到期日时才当主状态 ——
+  // 已经手工填过到期日的域名，不该因为查不到而被一条"无接口"盖掉临期提醒。
+  // 两者都会带 whoisError（代理没配时就是一句 "WHOIS proxy not configured"），
+  // 所以这里必须显式排掉 unsupported，否则会被下面那条笼统的"查询异常"吃掉
+  if (d.whoisError && d.probeState !== 'unsupported') {
+    return { key: 'error', label: '查询异常', tone: 'danger', group: 'pending', days: null };
+  }
   // 注册局层面的危险状态（clientHold / pendingDelete / redemptionPeriod）优先于到期判定：
   // 域名被暂停时站点已经打不开，此时"还有 200 天到期"是个会让人安心错方向的数字。
   // 结论由 managers/health-store.js 算好放在 d.registryAlert，这里只负责映射成徽标
@@ -80,12 +86,31 @@ export function statusOf(d) {
       days: d.expirationDate ? daysLeft(d.expirationDate) : null
     };
   }
+  // 注册局/平台明确回「没有这条记录」。自有域名出现这个，说明它已经不在注册局了，
+  // 比"还有多少天到期"更紧急。必须排在永久与自动续期之前 ——
+  // 查不到时我们仍会带上元数据兜底（renew: auto → "自动续期"），
+  // 那条兜底在这里是假象，会让一个已经掉了的域名显示成"自动续期"
+  if (d.probeState === 'unregistered') {
+    return { key: 'unregistered', label: '注册局无记录', tone: 'danger', group: 'pending', days: null };
+  }
   // 永久域名由后端 FreeDomainManager.isPermanent() 判定，这里不再写死 eu.org 正则
   if (d.isPermanent) return { key: 'permanent', label: '永久', tone: 'violet', group: 'longterm', days: null };
-  if (d.expirationDate === 'Auto-Renewal') return { key: 'auto', label: '自动续期', tone: 'neutral', group: 'longterm', days: null };
   // 页面渲染超时、后台还在补的那批。和"查不到"要分开：前者会自己好，
   // 后者要用户去补配置，混成一个状态会让人白等
   if (d.pending) return { key: 'pending', label: '查询中', tone: 'neutral', group: 'pending', days: null };
+  // 没有接口可查：不是"这次没查到"，是"这个后缀根本不提供机器可读接口"。
+  // 和「查询异常」分开——后者的正确动作是重试，前者是手工填。混在一起，
+  // 用户会反复点刷新等一个永远不会来的结果。
+  //
+  // 判断条件要含 'Auto-Renewal'：那是注册表元数据兜底出来的字符串，不是真实日期，
+  // 对一个"根本没接口"的后缀，它没有信息量，应该让位给"无接口"
+  const noRealExpiry = !d.expirationDate
+    || d.expirationDate === 'Unknown'
+    || d.expirationDate === 'Auto-Renewal';
+  if (d.probeState === 'unsupported' && noRealExpiry) {
+    return { key: 'no-interface', label: '无接口', tone: 'neutral', group: 'pending', days: null };
+  }
+  if (d.expirationDate === 'Auto-Renewal') return { key: 'auto', label: '自动续期', tone: 'neutral', group: 'longterm', days: null };
   // 没有到期日：免费域名是"还没配查询"，自定义域名是"新增时没查到、等用户补"
   if ((d.isFree || d.isCustom) && (!d.expirationDate || d.expirationDate === 'Unknown')) {
     return { key: 'setup', label: d.isCustom ? '待补充' : '待设置', tone: 'neutral', group: 'pending', days: null };
@@ -144,6 +169,9 @@ export function normalizeDomains(list) {
       lookupError: raw.lookupError || null,
       // 新增域名时的查询结果：ok 已写入 / manual 手工填的 / missing 查不到待补
       lookupStatus: raw.lookupStatus || null,
+      // 本次查询的结论类别：ok / unregistered / unsupported / error。
+      // 和 lookupStatus 不是一回事 —— 那个是"这条记录从哪来"，这个是"这次查得怎么样"
+      probeState: raw.probeState || null,
       manuallyEdited: Boolean(raw.isManuallyEdited),
       // 巡检结论：{ level, dns, dnsLabel, registry, problems, checkedAt }
       // checkedAt 在记录顶层与 summary 里都有，取到哪个用哪个 —— 只看 summary

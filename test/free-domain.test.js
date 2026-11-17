@@ -182,3 +182,49 @@ describe('list 输出', () => {
     assert.notEqual(m.list()[0].registrar, 'HACKED');
   });
 });
+
+// 页脚「免费域名」一排由这张表生成，不是用户手抄的。
+// 出错的表现是"页脚少一个链接"或"同一个服务商出现十几次"，都不报错。
+describe('providerLinks 服务商官网', () => {
+  it('每个服务商只出一条（Doma.in 有 13 个后缀，不能出 13 条）', () => {
+    const links = new FreeDomainManager().providerLinks();
+    const labels = links.map(l => l.label);
+    assert.deepEqual(labels, Array.from(new Set(labels)));
+    assert.equal(labels.filter(l => l === 'Doma.in').length, 1);
+    assert.equal(labels.filter(l => l === 'DNSHE').length, 1);
+  });
+
+  it('所有内置服务商都能给出官网地址，没有漏配的', () => {
+    const links = new FreeDomainManager().providerLinks();
+    const providers = new Set(
+      new FreeDomainManager().list().map(e => e.provider).filter(p => p && p !== 'Unknown')
+    );
+    for (const provider of providers) {
+      assert.ok(links.some(l => l.label === provider), '缺少官网地址：' + provider);
+    }
+  });
+
+  it('每条都是 http(s) 绝对地址（页脚会原样进 href）', () => {
+    for (const link of new FreeDomainManager().providerLinks()) {
+      assert.match(link.url, /^https?:\/\//, '不是绝对地址：' + link.url);
+    }
+  });
+
+  it('禁用条目不出现在页脚里', () => {
+    const m = new FreeDomainManager();
+    m.load([{ suffix: 'eu.org', disabled: true }], 'kv');
+    assert.ok(!m.providerLinks().some(l => l.label === 'eu.org'));
+  });
+
+  it('条目自己写的 homepage 优先于内置表（服务商换域名时不用发版）', () => {
+    const m = new FreeDomainManager({
+      entries: [{ suffix: 'demo.test', provider: 'Yunamo', homepage: 'https://new.example.com/' }]
+    });
+    assert.deepEqual(m.providerLinks(), [{ label: 'Yunamo', url: 'https://new.example.com/' }]);
+  });
+
+  it('没配官网的未知服务商跳过，不产出空链接', () => {
+    const m = new FreeDomainManager({ entries: [{ suffix: 'demo.test', provider: '谁也不是' }] });
+    assert.deepEqual(m.providerLinks(), []);
+  });
+});

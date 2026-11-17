@@ -7,15 +7,17 @@ import {
   findRegistrar,
   parseRdap,
   parseDnshe,
+  parseSeus,
   FreeDomainLookup
 } from '../src/services/free-domain-lookup.js';
 import {
   FreeDomainManager,
   DEFAULT_SUFFIXES,
   CCTLD_SUFFIXES,
-  FURRYBOX_SUFFIXES
+  FURRYBOX_SUFFIXES,
+  SEUS_SUFFIXES
 } from '../src/managers/free-domain.js';
-import { WhoisService } from '../src/services/whois.js';
+import { WhoisService, errorStateOf } from '../src/services/whois.js';
 
 // DigitalPlat RDAP 真实响应样例（来自官方文档）
 const RDAP_SAMPLE = {
@@ -253,6 +255,70 @@ describe('parseDnshe', () => {
   });
 });
 
+describe('parseSeus', () => {
+  // 2026-11 实测 wi.fs.kg 的真实响应（字段顺序与条数照抄，省略了重复的
+  // Registrant/Admin/Tech 三组联系人）
+  const FOUND = {
+    state: 'found',
+    fqdn: 'wi.fs.kg',
+    fqdnUnicode: 'wi.fs.kg',
+    fields: [
+      { k: 'Domain Name', v: 'wi.fs.kg' },
+      { k: 'Registrar', v: 'SEUS Community' },
+      { k: 'Creation Date', v: '2026-10-29' },
+      { k: 'Registry Expiry Date', v: '2029-10-29' },
+      { k: 'Domain Status', v: 'ok' },
+      // 邮箱用 base64 SVG 图片防爬：v 是空串，真值在 img 里
+      { k: 'Registrant Email', v: '', img: 'data:image/svg+xml;base64,PHN2Zz4=' },
+      { k: 'Nameserver', v: 'a.ns.fs5.net' },
+      { k: 'Nameserver', v: 'b.ns.fs5.net' }
+    ]
+  };
+
+  it('解析注册时间、到期日与全部 NS', () => {
+    const r = parseSeus(FOUND, 'wi.fs.kg');
+
+    assert.equal(r.registered, true);
+    assert.equal(r.registrar, 'SEUS Community');
+    assert.equal(r.registrationDate, '2026-10-29');
+    assert.equal(r.expirationDate, '2029-10-29');
+    // Nameserver 是重复 key 的多条，只取第一条会漏掉备用 NS
+    assert.deepEqual(r.nameServers, ['a.ns.fs5.net', 'b.ns.fs5.net']);
+    assert.equal(r.status, 'ok');
+    assert.equal(r.source, 'seus');
+  });
+
+  it('只有图片没有文本的字段不当成值', () => {
+    const r = parseSeus(FOUND, 'wi.fs.kg');
+    assert.ok(!JSON.stringify(r).includes('data:image'), 'base64 图片不该进结果');
+  });
+
+  it('nomatch 是「目录里有这个后缀，但名字没注册」', () => {
+    const r = parseSeus({ state: 'nomatch', fqdn: 'x.fs.kg', registrable: true }, 'x.fs.kg');
+    assert.equal(r.registered, false);
+    assert.equal(r.status, 'not-registered');
+  });
+
+  it('unsupported 单独成一类，绝不冒充未注册', () => {
+    // BYOS 平台的关键语义：它说不支持，只说明"这事不归它管"，不代表域名不存在。
+    // 混成 registered:false 会把一个在用的域名说成空号
+    const r = parseSeus({ state: 'unsupported' }, 'foo.example.com');
+    assert.equal(r.unsupported, true);
+    assert.notEqual(r.registered, false);
+  });
+
+  it('回显域名对不上时丢弃，不把别人的到期日挂过来', () => {
+    const r = parseSeus(FOUND, 'other.fs.kg');
+    assert.match(r.error, /另一个域名/);
+    assert.equal(r.registered, undefined);
+  });
+
+  it('未知 state 返回 null，交给上层报「响应无法解析」', () => {
+    assert.equal(parseSeus({ state: 'weird' }, 'a.fs.kg'), null);
+    assert.equal(parseSeus(null, 'a.fs.kg'), null);
+  });
+});
+
 describe('FreeDomainLookup 网络层', () => {
   const spec = { type: 'rdap', endpoint: 'https://rdap.digitalplat.org/domain/{domain}' };
 
@@ -461,7 +527,7 @@ describe('注册表内置查询端点', () => {
     }
   });
 
-  it('FurryBox 六个后缀都配了纯文本 HTTP WHOIS', () => {
+  it('FurryBox 七个后缀（含父域 furry.box）都配了纯文本 HTTP WHOIS', () => {
     for (const s of FURRYBOX_SUFFIXES) {
       const info = m.getInfo('demo.' + s);
       assert.ok(info, s + ' 未注册');
@@ -508,16 +574,48 @@ describe('注册表内置查询端点', () => {
   });
 
   it('总后缀数符合预期', () => {
-    // 20 条手写 + Doma.in 13 + FurryBox 6 = 39
+    // 20 条手写 + Doma.in 13 + FurryBox 7 + S.eus 5 + Yunamo 1 = 46
     // 这条同时防「后缀表里出现重复项」：重复会被 Map 吞掉，size 变小
     assert.equal(m.size, DEFAULT_SUFFIXES.length);
-    assert.equal(m.size, 39);
+    assert.equal(m.size, 46);
   });
 
   it('list() 会带出 lookup 配置', () => {
-    // 39 条里只有 eu.org / is-a.dev / js.org / ip6.arpa 四个公益域名不挂查询
+    // 46 条里只有 eu.org / is-a.dev / js.org / ip6.arpa 四个公益域名
+    // 和 loc.cc（平台没有公开接口）不挂查询
     const withLookup = m.list().filter(e => e.lookup);
-    assert.equal(withLookup.length, 35);
+    assert.equal(withLookup.length, 41);
+  });
+
+  it('Yunamo 的 loc.cc 只做识别，不挂必然失败的查询', () => {
+    const info = m.getInfo('hello-world.loc.cc');
+    assert.ok(info, 'loc.cc 未注册');
+    assert.equal(info.provider, 'Yunamo');
+    assert.equal(info.renewMode, 'auto');
+    // /whois/{domain} 是 Vite SPA 空壳，/api/domains/{domain} 要认证，
+    // 挂任何查询都只会得到"查不到"
+    assert.equal(info.lookup, null);
+  });
+
+  it('FurryBox 自己的父域也在表里', () => {
+    const apex = m.getInfo('furry.box');
+    assert.equal(apex.provider, 'FurryBox');
+    assert.equal(apex.lookup.type, 'whois-http');
+
+    const sub = m.getInfo('demo.furry.box');
+    assert.equal(sub.isFreeSubdomain, true);
+    assert.equal(sub.parent, 'furry.box');
+  });
+
+  it('S.eus 的五个后缀都配了 JSON 接口', () => {
+    for (const s of SEUS_SUFFIXES) {
+      const info = m.getInfo('demo.' + s);
+      assert.ok(info, s + ' 未注册');
+      assert.equal(info.lookup.type, 'seus', s + ' 缺少 seus 配置');
+      assert.match(info.lookup.endpoint, /s\.eus\/api\/whois\?domain=\{domain\}/);
+      assert.equal(info.renewMode, 'auto', s + ' 会过期，不能标成 permanent');
+      assert.equal(info.provider, 'S.eus');
+    }
   });
 });
 
@@ -541,6 +639,7 @@ describe('WhoisService 免费域名合并', () => {
     assert.equal(r.dataSource, 'rdap');
     assert.equal(r.isFree, undefined); // 合并层不负责免费标记，由 state 层补
     assert.equal(r.isPermanent, false);
+    assert.equal(r.probeState, 'ok');
   });
 
   it('实时查询失败时回退到 Auto-Renewal，且不设置 whoisError', async () => {
@@ -550,6 +649,8 @@ describe('WhoisService 免费域名合并', () => {
     assert.equal(r.whoisError, undefined);
     assert.equal(r.lookupError, 'RDAP HTTP 503');
     assert.equal(r.dataSource, 'registry');
+    // 503 是上游故障，重试有意义 → error，不是 unsupported
+    assert.equal(r.probeState, 'error');
   });
 
   it('域名未注册时标记 lookupSkipped', async () => {
@@ -557,6 +658,17 @@ describe('WhoisService 免费域名合并', () => {
     const r = await svc.query('nope.us.ci');
     assert.equal(r.lookupSkipped, true);
     assert.equal(r.lookupError, null);
+    // 必须单独标出来：下面仍会回退成 "Auto-Renewal"，
+    // 对自有域名来说"自动续期"是假象，界面要能盖掉它
+    assert.equal(r.probeState, 'unregistered');
+  });
+
+  it('平台回 unsupported 时标成无接口，不冒充未注册', async () => {
+    const svc = makeService(async () => ({ unsupported: true, status: 'unsupported' }));
+    const r = await svc.query('demo.fs.kg');
+    assert.equal(r.probeState, 'unsupported');
+    assert.equal(r.lookupSkipped, undefined, '不能标成"未注册"');
+    assert.equal(r.whoisError, undefined, '也不是查询失败');
   });
 
   it('没有 lookup 配置的后缀直接返回元数据', async () => {
@@ -565,11 +677,39 @@ describe('WhoisService 免费域名合并', () => {
     const r = await svc.query('demo.eu.org');
     assert.equal(r.isPermanent, true);
     assert.equal(called, false);
+    // 永久域名的准确语义是"不需要查"，标成无接口会让人以为功能坏了
+    assert.equal(r.probeState, 'ok');
+  });
+
+  it('没配查询接口又不是永久域名时，标成无接口', async () => {
+    const manager = new FreeDomainManager({
+      entries: [{ suffix: 'demo.dev', renew: 'auto', registrar: 'X' }]
+    });
+    const svc = new WhoisService('', cache, manager, { freeLookup: { lookup: async () => null } });
+    const r = await svc.query('a.demo.dev');
+    assert.equal(r.probeState, 'unsupported');
   });
 
   it('未注册域名不是免费域名时走通用 WHOIS 分支', async () => {
     const svc = makeService(async () => ({ registered: true }));
     const r = await svc.query('example.com');
     assert.equal(r.whoisError, 'WHOIS proxy not configured');
+    // 没配代理 = 没得查，界面提示「去配置」而不是「再试一次」
+    assert.equal(r.probeState, 'unsupported');
+  });
+});
+
+describe('errorStateOf', () => {
+  it('把"没有接口"和"这次没查成"分开', () => {
+    // 前者的正确动作是手工填，后者是重试。混在一起用户会一直点刷新
+    assert.equal(errorStateOf('不支持的查询类型: xxx'), 'unsupported');
+    assert.equal(errorStateOf('WHOIS proxy not configured'), 'unsupported');
+    assert.equal(errorStateOf('WHOIS/TCP 通道不可用（当前运行环境不支持出站 TCP）'), 'unsupported');
+    assert.equal(errorStateOf('unsupported suffix'), 'unsupported');
+
+    assert.equal(errorStateOf('RDAP HTTP 503'), 'error');
+    assert.equal(errorStateOf('查询超时'), 'error');
+    assert.equal(errorStateOf('DNSHE 认证失败（401）'), 'error');
+    assert.equal(errorStateOf(''), 'error');
   });
 });

@@ -5,7 +5,7 @@
 <img src="./logo.svg" width="120" height="120" alt="DSMC — Domain Status Manager for Cloudflare">
 
 --- 
-![Version](https://img.shields.io/badge/version-2.10.0-blue.svg)
+![Version](https://img.shields.io/badge/version-2.12.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange.svg)
 
@@ -63,8 +63,9 @@ KV 命名空间与自定义域名都照旧。**改 Worker 名称等于新建一�
 - 🔍 **WHOIS 查询** - 集成 WHOIS 代理服务，快速查询域名信息
 - 🩺 **域名巡检** - 注册局状态（`clientHold` / `pendingDelete` / 赎回期）与 DNS 解析双通道探测。
   定时任务执行，异常域名置顶显示并单独推送告警；解析正常但未配地址的域名不误报
-- 🏷️ **免费域名识别** - 内置免费/公益后缀表（39 个后缀 / 六家服务商），自动匹配注册商，
-  支持 RDAP / DNSHE / WHOIS-TCP / WHOIS-HTTP 四种实时查询
+- 🏷️ **免费域名识别** - 内置免费/公益后缀表（46 个后缀 / 11 家服务商），自动匹配注册商，
+  支持 RDAP / DNSHE / WHOIS-TCP / WHOIS-HTTP / SEUS 五种实时查询。
+  添加这类域名时注册商由注册表直接补齐，不依赖 WHOIS 代理能不能查到
 - ♾️ **永久域名标记** - 到期日为 2999 年（DNSHE 升级永久）的域名自动标记为「永久」，不参与到期告警
 - ⚙️ **KV 动态配置** - 白名单、账户、密码、查询节奏都在页面内改，60 秒内生效，无需重新部署
 - 🔔 **到期通知** - 9 个内置渠道（飞书/钉钉/企业微信/Telegram/Server酱/PushPlus/Bark/邮件/Webhook），由 Cron 每天推送
@@ -309,7 +310,7 @@ GET {WHOIS_PROXY}/api/lookup?query={要查询的域名}
 
 请求头：
 - `Accept: application/json`
-- `User-Agent: DSMC/2.10.0`
+- `User-Agent: DSMC/2.12.0`
 - `Cache-Control: no-cache`
 
 请求默认超时 30 秒，失败后自动重试（最多 3 次）。
@@ -560,6 +561,11 @@ wrangler secret put WHOIS_PROXY
 - **友情链接** —— 页脚版权信息**上方**独立一排：左边「友情链接」标签，右边最多 8 个
   站名。在后台「米表 → 页面设置 → 友情链接」里配，留空则整块不渲染。
   与「自定义链接」是两个独立字段 —— 一个挂在顶栏、一个挂在页脚，互不联动
+- **免费域名服务商** —— 友情链接下面再一排，列出当前生效的免费域名服务商官网
+  （DigitalPlat / DNSHE / Doma.in / FurryBox / S.eus / Yunamo / pp.ua / eu.org 等）。
+  **这一排是自动生成的**，不需要配置：来源是免费域名注册表，按服务商去重，
+  同一个服务商提供十几个后缀也只出一条。加一条新后缀，页脚自动多一个链接；
+  和手工加的友链重复时按 URL 去重，你写的标签优先
 - **背景** —— 顶部一层柔光 + 一层 7% 的 72px 网格并在中段渐隐，不是纯色。
   面板（后台与前台）用的是同一套参数，两边切换时背景是连续的。
   neo 主题下换成 13% 的 1px 点阵 —— 柔光那套铺在奶油色上会糊成脏色
@@ -594,22 +600,47 @@ wrangler secret put WHOIS_PROXY
 - 增删改查免费/公益域名后缀白名单
 - 内置项可停用，也可一键恢复默认
 - 保存后 60 秒内生效，无需重新部署
-- 内置 39 个后缀，含 `ip6.arpa`（HE.net 免费委派的 IPv6 反向解析区，按永久域名处理）
-- 六家服务商，各自带查询方式：
+- 内置 46 个后缀，含 `ip6.arpa`（HE.net 免费委派的 IPv6 反向解析区，按永久域名处理）
+- 11 家服务商，各自带查询方式：
 
   | 服务商 | 后缀 | 查询方式 |
   |---|---|---|
   | eu.org / is-a.dev / js.org | 3 个公益后缀 | 仅元数据（永久） |
-  | IANA | `ip6.arpa` | 仅元数据（永久） |
+  | Hurricane Electric | `ip6.arpa` | 仅元数据（永久） |
   | pp.ua | `pp.ua` | WHOIS / TCP（`whois.pp.ua:43`） |
   | DigitalPlat | `us.kg` `dpdns.org` `xx.kg` `qzz.io` `qd.je` | RDAP |
   | DNSHE | `us.ci` `cc.cd` `new.tg` 等 10 个 | DNSHE API |
   | Doma.in | `wz.org` `wz.io` `co.lu` `cc.ag` `edu.ax` 等 13 个 | RDAP（`rdap.cctld.com`） |
-  | FurryBox | `site.tv` `owo.name` `paw.fm` 等 6 个 | WHOIS / HTTP（`whois.furry.box`） |
+  | FurryBox | `site.tv` `owo.name` `paw.fm` `furry.box` 等 7 个 | WHOIS / HTTP（`whois.furry.box`） |
+  | S.eus | `fs.kg` `bg5.net` `is-a.si` `nastu.net` `us.mw` | SEUS API（`s.eus/api/whois`） |
+  | Yunamo | `loc.cc` | 仅元数据（平台无公开接口） |
+
+> **注册商由注册表补齐**：这些域名的「注册商」其实是服务商，注册表里就有，
+> 不依赖查询结果。平台自切的命名空间（`wi.fs.kg`、`xxx.loc.cc`）通用 WHOIS 代理
+> 往往查不到注册商和名称服务器，只靠查询会一路兜成 `Unknown`；更麻烦的是它还会
+> 返回**父域的到期日** —— 一个看着正常的错数字。添加这类域名时注册商直接取注册表，
+> 渲染和回写两条路径同样兜底。
+
+> **旧缓存会自动失效一次**：某个后缀加进表之前，它可能已经被通用代理查过并写进
+> 缓存（7 天）。读取时若发现「缓存来源是代理」而「该后缀现在归免费域名表管」，
+> 就跳过这份缓存重查一次。重查后写入的是 `seus` / `rdap` / `dnshe` 等来源，
+> 不会反复失效，也不会变成每次刷新都打接口。
 
 > **`whois-http` 是什么**：WHOIS 文本走 HTTP 而不是 43 端口（FurryBox 就是这种）。
 > 它和 `whois`（TCP）是两种查询类型，别混用：填 `whois` 会去连 43 端口，填 `whois-http`
 > 才会走 HTTPS。这类接口未注册也返回 200，判断依据是正文里的「Domain not registered.」
+
+> **S.eus 是 BYOS 平台**：用户把自己持有的域名接进来当可注册的二级后缀用，所以
+> 目录**是活的**。内置的 5 个是 2026-11 在册的，平台新增的后缀本站不会自动认出来，
+> 需要在管理页面补。它用 `state` 字段区分三种情况：`found` 有记录 / `nomatch`
+> 目录里有这个后缀但名字没注册 / `unsupported` 这个后缀不归它管 ——
+> 最后一种**不能当成未注册**，详见下面的「查询结论四态」。
+
+> **查询结论四态（`probeState`）**：`ok` 查到了 / `unregistered` 注册局明确说没有 /
+> `unsupported` 这个后缀没有机器可读接口 / `error` 查询本身失败。
+> 界面上前两者分别显示「注册局无记录」与「无接口」，和「查询异常」分开 ——
+> 「没接口」的正确动作是手工填，不是重试；混成一个状态，用户会反复点刷新
+> 等一个永远不会来的结果。
 
 > **为什么 `ip6.arpa` 不做实时查询**：反向解析区没有逐区的 WHOIS/RDAP 记录。IANA RDAP 只登记到
 > `ip6.arpa` 本身与 RIR 级委派（如 `d.f.ip6.arpa`），用户自己的 `/48`、`/64` 反向区一律 404；

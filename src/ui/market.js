@@ -521,11 +521,12 @@ function pageShell({ project, version, title, body, extraCss }) {
 
 /**
  * 米表主体。
- * @param {{project: object, version: string, config: object, items: Array}} options
+ * @param {{project: object, version: string, config: object, items: Array, providers?: Array}} options
  *        items 里每项只需 name / registrationDate / expirationDate + 米表字段，
  *        由调用方按白名单组装
+ *        providers 是免费域名服务商官网（由注册表生成），只用于页脚
  */
-export function marketHtml({ project, version, config, items }) {
+export function marketHtml({ project, version, config, items, providers }) {
   const list = sortEntries(items || []);
   const featured = list.filter(i => i.featured);
   const categories = Array.from(new Set(list.map(i => i.category).filter(Boolean)));
@@ -573,7 +574,7 @@ export function marketHtml({ project, version, config, items }) {
       filters +
       featuredBlock +
       allBlock +
-      footerHtml({ version, project, friends: config.friends }) +
+      footerHtml({ version, project, friends: config.friends, providers }) +
     '</div>' +
 
     qrOverlay() +
@@ -619,7 +620,7 @@ export function marketHtml({ project, version, config, items }) {
 }
 
 /** 未启用 / 没有条目时的落地页 —— 不能让公开地址打开是白屏 */
-export function marketEmptyHtml({ project, version, reason, friends }) {
+export function marketEmptyHtml({ project, version, reason, friends, providers }) {
   const body = '<div class="wrap">' +
       '<header class="mhead">' +
         themeButton() +
@@ -634,7 +635,7 @@ export function marketEmptyHtml({ project, version, reason, friends }) {
         '<b>' + esc(reason || '这里还没有开放域名出售') + '</b>' +
         '<p>如果你是本站管理员，登录后台在「米表」页选择要展示的域名。</p>' +
       '</div>' +
-      footerHtml({ version, project, friends }) +
+      footerHtml({ version, project, friends, providers }) +
     '</div>' +
 
     '<script>(function(){' + themeToggleScript() + '})();</script>';

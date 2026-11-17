@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseWhoisText, parseWhoisDate, FreeDomainLookup } from '../src/services/free-domain-lookup.js';
+import { WhoisService } from '../src/services/whois.js';
 import { FreeDomainManager } from '../src/managers/free-domain.js';
 import { normalizeSuffixPayload } from '../src/handlers.js';
 import {
@@ -326,6 +327,85 @@ describe('FreeDomainLookup · WHOIS/HTTP（纯文本）', () => {
     const lookup = new FreeDomainLookup({ fetchImpl });
     const r = await lookup.lookup('z.site.tv', spec);
     assert.match(r.error, /502/);
+  });
+});
+
+// 后缀表是会长的。一个域名在加进表之前只会被通用代理查一次，那份结果能躺 7 天。
+// 对平台自切的命名空间（wi.fs.kg）代理查的是父域在 TLD 注册局的记录：
+// 注册商、名称服务器都没有，到期日还是父域的 —— 一个错数字却毫无异常迹象。
+describe('缓存失效：走错通道的旧结果', () => {
+  const SEUS_SPEC = { type: 'seus', endpoint: 'https://s.eus/api/whois?domain={domain}' };
+  const SEUS_META = {
+    registrar: 'SEUS Community',
+    renewMode: 'auto',
+    isPermanent: false,
+    expirationDate: 'Auto-Renewal',
+    lookup: SEUS_SPEC
+  };
+
+  /** 造一个 service：缓存固定返回 cached，免费域名元数据固定返回 freeInfo */
+  function setup(cached, freeInfo) {
+    let lookups = 0;
+    const service = new WhoisService(
+      'https://proxy.example.com',
+      { async get() { return cached; }, async set() {} },
+      { getInfo: () => freeInfo },
+      {
+        freeLookup: {
+          async lookup() {
+            lookups++;
+            return {
+              registered: true,
+              registrar: 'SEUS Community',
+              registrationDate: '2026-10-29',
+              expirationDate: '2029-10-29',
+              nameServers: ['a.ns.fs5.net', 'b.ns.fs5.net'],
+              status: 'ok',
+              source: 'seus'
+            };
+          }
+        }
+      }
+    );
+    return { service, count: () => lookups };
+  }
+
+  it('代理查的旧结果 + 后缀已归免费域名表 → 跳过缓存重查', async () => {
+    const { service, count } = setup(
+      { registrar: 'Unknown', expirationDate: '2029-10-25', dataSource: 'whois-proxy', probeState: 'ok' },
+      SEUS_META
+    );
+
+    const r = await service.query('wi.fs.kg');
+    assert.equal(count(), 1, '应该重查一次');
+    assert.equal(r.registrar, 'SEUS Community', '注册商要补上');
+    assert.equal(r.expirationDate, '2029-10-29', '到期日是平台记录，不是父域的');
+    assert.deepEqual(r.nameServers, ['a.ns.fs5.net', 'b.ns.fs5.net']);
+    assert.equal(r.dataSource, 'seus');
+  });
+
+  it('缓存已经来自免费域名通道时照常命中，不反复打接口', async () => {
+    const cached = { registrar: 'SEUS Community', expirationDate: '2029-10-29', dataSource: 'seus' };
+    const { service, count } = setup(cached, SEUS_META);
+
+    const r = await service.query('wi.fs.kg');
+    assert.equal(count(), 0);
+    assert.equal(r, cached);
+  });
+
+  it('不在免费域名表里的普通域名，代理缓存照常命中', async () => {
+    const cached = { registrar: 'X', expirationDate: '2029-10-29', dataSource: 'whois-proxy' };
+    const { service, count } = setup(cached, null);
+
+    const r = await service.query('example.com');
+    assert.equal(count(), 0);
+    assert.equal(r, cached);
+  });
+
+  it('forceRefresh 依然直接跳过缓存', async () => {
+    const { service, count } = setup({ dataSource: 'seus' }, SEUS_META);
+    await service.query('wi.fs.kg', { forceRefresh: true });
+    assert.equal(count(), 1);
   });
 });
 

@@ -14,6 +14,43 @@ function cacheTtlFor(result) {
   return undefined;
 }
 
+/**
+ * 把一条查询错误归成两类，产出 probeState 的两个「没查到」取值：
+ *
+ *   unsupported — 这个后缀没有机器可读接口（或当前环境没有可用通道）。
+ *                 重试多少次都是同一句，正确动作是手工填。
+ *   error       — 网络、超时、认证、上游故障。重试有意义。
+ *
+ * 这个区分不是为了文案好看：界面据此决定提示「重试」还是「手工填写」。
+ * 把"没有接口"混进"查询异常"，用户会一直点刷新等一个永远不会来的结果 ——
+ * 这是公共查询站和资产管理器都会踩的坑，也是本轮补的语义。
+ */
+const UNSUPPORTED_HINTS = [
+  /unsupported/i,
+  /not supported/i,
+  /no whois/i,
+  /不支持的查询类型/,
+  /没有接口/,
+  /不支持出站 TCP/,
+  /WHOIS proxy not configured/i
+];
+
+export function errorStateOf(message) {
+  const text = String(message || '');
+  if (!text) return 'error';
+  return UNSUPPORTED_HINTS.some(re => re.test(text)) ? 'unsupported' : 'error';
+}
+
+/**
+ * 本次查询的结论类别（probeState）：
+ *   ok            查到了（有到期日最好，只有注册商也算查到）
+ *   unregistered  注册局/平台明确说没有这条记录
+ *   unsupported   没有接口可查，不是"查了没有"
+ *   error         查询本身失败
+ *
+ * 顺序上 unregistered 比 unsupported 更强：能明确说"没有"说明通道是通的。
+ */
+
 export class WhoisService {
   /**
    * @param {string} proxyUrl 通用 WHOIS 代理（未配置时普通域名返回 N/A）
@@ -50,7 +87,7 @@ export class WhoisService {
     // （DNSHE 公共模式按 IP 限速 30 次/分钟，68 个域名一次刷新就会超）
     if (!options.forceRefresh) {
       const cached = await this.cache.get(domain);
-      if (cached) {
+      if (cached && !this.isStaleProxyEntry(domain, cached)) {
         console.log('缓存命中: ' + domain);
         return cached;
       }
@@ -89,6 +126,9 @@ export class WhoisService {
         registrationDate: 'N/A',
         expirationDate: 'N/A',
         whoisError: 'WHOIS proxy not configured',
+        // 没配代理 = 没得查，不是查了没查到。这个区别决定界面提示「去配置」
+        // 还是「再试一次」
+        probeState: 'unsupported',
         dataSource: null
       };
     }
@@ -97,6 +137,7 @@ export class WhoisService {
     const result = await this.fetchWhoisWithRetry(domain);
     // 标记数据来源，抽屉里据此显示「WHOIS 代理 / 内置注册表 / 实时接口」徽标
     result.dataSource = result.whoisError ? null : 'whois-proxy';
+    result.probeState = result.whoisError ? errorStateOf(result.whoisError) : 'ok';
 
     // 缓存结果（包括错误结果，避免重复查询）
     await this.cache.set(domain, result, cacheTtlFor(result));
@@ -105,23 +146,76 @@ export class WhoisService {
   }
 
   /**
+   * 缓存里这条结果是不是「走错通道」查出来的。
+   *
+   * 免费域名后缀表是会长的。一个域名在加进表之前，只会被通用 WHOIS 代理查一次，
+   * 那份结果写进缓存后能躺 7 天。对平台自切的命名空间（wi.fs.kg、xxx.loc.cc）
+   * 代理查的是父域在 TLD 注册局的记录：注册商和名称服务器一个都没有，到期日
+   * 还是**父域的**。用户看到的正是「注册商 Unknown + 名称服务器 未获取 +
+   * 一个看起来正常的到期日」—— 后者最危险，它是个错数字却毫无异常迹象。
+   *
+   * 判据只有一条：缓存来源是代理，而这条后缀现在归免费域名表管。
+   * 重查之后写回的是 seus / rdap / dnshe / registry 等来源，不会再命中这里，
+   * 所以不会反复失效，也不会变成每次刷新都打接口。
+   */
+  isStaleProxyEntry(domain, cached) {
+    if (!cached || cached.dataSource !== 'whois-proxy') return false;
+    if (!this.freeDomains) return false;
+    return Boolean(this.freeDomains.getInfo(domain));
+  }
+
+  /**
    * 合并免费域名的实时查询结果与注册表元数据。
    * 实时查询失败时**不设置 whoisError**——第三方接口故障不该让域名显示成
    * 「查询异常」，而是静默回退到元数据（Auto-Renewal / 永久），保持界面稳定。
    */
   async resolveFreeDomain(domain, freeInfo) {
+    // 没有查询器，或这条后缀本来就没配接口：这是「没得查」，不是「查不到」。
+    // 永久域名（eu.org / ip6.arpa）走这里时不该标成无接口 —— 它们的准确语义
+    // 就是"不需要查"，标成无接口会让人以为功能坏了
     if (!this.freeLookup || !freeInfo.lookup) {
-      return freeInfo;
+      return {
+        ...freeInfo,
+        probeState: freeInfo.renewMode === 'permanent' ? 'ok' : 'unsupported'
+      };
     }
 
     const live = await this.freeLookup.lookup(domain, freeInfo.lookup);
 
-    // 未配置查询器、查询报错、域名未注册：一律回退
-    if (!live || live.error || live.registered === false) {
+    // 查询器整个不可用（总开关关闭 / 环境不支持）：没得查
+    if (!live) {
+      return { ...freeInfo, probeState: 'unsupported', dataSource: 'registry' };
+    }
+
+    // 平台明确表示「这个后缀不归我管」（S.eus 的 unsupported）。
+    // 不能当成未注册，也不能当成查询失败 —— 它是第三种结论
+    if (live.unsupported) {
+      return { ...freeInfo, probeState: 'unsupported', dataSource: 'registry' };
+    }
+
+    // 注册局/平台明确说没有这条记录。这一条必须单独标出来：
+    // 下面那条"回退元数据"的路径会让 renew: 'auto' 的域名显示成「自动续期」，
+    // 对自有域名来说这是个会让人安心错方向的假象
+    if (live.registered === false) {
       return {
         ...freeInfo,
-        lookupError: live && live.error ? live.error : null,
-        lookupSkipped: Boolean(live && live.registered === false),
+        lookupSkipped: true,
+        // 显式写 null 而不是留空：这次查询是**成功**的，结论是"没有这条记录"。
+        // 下游（client.js 的「实时查询失败」横幅、cacheTtlFor 的失败短 TTL）
+        // 都是按 truthy 判断，但缓存体里少一个键会让后续读的人以为"忘了赋值"，
+        // 而分不清"没查错"和"字段漏了"
+        lookupError: null,
+        probeState: 'unregistered',
+        dataSource: 'registry'
+      };
+    }
+
+    // 查询报错：区分"没接口"和"这次没成功"
+    if (live.error) {
+      return {
+        ...freeInfo,
+        lookupError: live.error,
+        probeState: errorStateOf(live.error),
         dataSource: 'registry'
       };
     }
@@ -141,7 +235,9 @@ export class WhoisService {
       status: live.status || 'active',
       // 只有真的拿到实时到期日才算"实时来源"，否则徽标会骗人
       dataSource: live.expirationDate && live.expirationDate !== 'Unknown' ? live.source : 'registry',
-      liveLookup: true
+      liveLookup: true,
+      // 查到了就是查到了，哪怕没拿到到期日（很多注册局不返回 creation date）
+      probeState: 'ok'
     };
 
     if (Array.isArray(live.nameServers) && live.nameServers.length) {

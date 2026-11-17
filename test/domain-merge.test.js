@@ -108,3 +108,46 @@ test('pending 透传：后台还在补的时候别显示成"查不到"', () => {
   const merged = mergeCustomDomainRecord({ expirationDate: 'Unknown' }, { expirationDate: 'Unknown', pending: true });
   assert.equal(merged.pending, true);
 });
+
+// ── 免费域名注册表兜底 ────────────────────────────────────────────────
+// 现场案例：wi.fs.kg 走通用 WHOIS 代理查，代理拿的是父域在 .kg 注册局的记录，
+// 注册商和名称服务器一个都没有。页面上就是「注册商 Unknown」配一个看起来
+// 正常的到期日 —— 后者还是错的（父域的到期日）。注册表里明明写着服务商是谁。
+
+test('免费域名：实时结果没有注册商时用注册表里的服务商补上', () => {
+  const merged = mergeCustomDomainRecord(
+    { registrar: 'Unknown', expirationDate: 'Unknown' },
+    { registrar: 'Unknown', expirationDate: 'Unknown', dataSource: 'whois-proxy' },
+    { registrar: 'SEUS Community', provider: 'S.eus' }
+  );
+  assert.equal(merged.registrar, 'SEUS Community');
+});
+
+test('免费域名：用户手工改过的注册商优先于注册表', () => {
+  const merged = mergeCustomDomainRecord(
+    { registrar: '我自己登记的注册商', expirationDate: '2029-10-29' },
+    { expirationDate: '2029-10-29', dataSource: 'seus' },
+    { registrar: 'SEUS Community' }
+  );
+  assert.equal(merged.registrar, '我自己登记的注册商', '别把用户填的值盖回服务商名');
+});
+
+test('免费域名：实时查询的注册商仍然排第一', () => {
+  const merged = mergeCustomDomainRecord(
+    { registrar: 'Unknown' },
+    { registrar: 'Key-Systems GmbH', expirationDate: '2028-04-03', dataSource: 'rdap' },
+    { registrar: 'Doma.in' }
+  );
+  assert.equal(merged.registrar, 'Key-Systems GmbH');
+});
+
+test('免费域名：没查到实时结果时数据来源标 registry 而不是留空', () => {
+  const merged = mergeCustomDomainRecord({ registrar: 'Unknown' }, null, { registrar: 'DNSHE' });
+  assert.equal(merged.dataSource, 'registry', '留空会让抽屉里的「数据来源」整行消失');
+});
+
+test('不是免费域名时注册表兜底不生效，仍然是 Unknown', () => {
+  const merged = mergeCustomDomainRecord({ registrar: 'Unknown' }, null, null);
+  assert.equal(merged.registrar, 'Unknown');
+  assert.equal(merged.dataSource, null);
+});

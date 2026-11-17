@@ -753,7 +753,12 @@ export async function handleCustomDomainsApi(request) {
 
           // 新流程：用户只填域名，剩下交给 WHOIS。查到就写库，查不到再让他补
           const live = await lookupNewCustomDomain(domain);
-          const merged = mergeCustomDomainRecord({}, live);
+          // 免费域名列表里的域名，注册商（其实是服务商）在注册表里就有。
+          // 平台自切的命名空间（wi.fs.kg、xxx.loc.cc）往往查不到注册商，
+          // 只靠查询结果会一路兜成 'Unknown'，页面上就是「注册商 Unknown」
+          // 配一个真实的到期日 —— 用户看到的第一反应是"这功能坏了"
+          const freeInfo = appState.freeDomainManager.getInfo(domain);
+          const merged = mergeCustomDomainRecord({}, live, freeInfo);
           const ok = merged.lookupStatus === 'ok';
 
           const record = await appState.customDomainManager.addDomain(domain, {
@@ -858,7 +863,10 @@ export async function handleCustomDomainsApi(request) {
 
 const SUFFIX_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 const RENEW_VALUES = ['permanent', 'auto', 'manual'];
-const LOOKUP_TYPES = ['rdap', 'dnshe', 'whois', 'whois-http'];
+// 查询类型白名单从解析器表派生，不在这里另抄一份 ——
+// 两处维护必然漂移：新加一个类型忘了改这里，用户配了也存不进去，
+// 报错还写着"只能是这几个"，看着像他自己填错了
+const LOOKUP_TYPES = FreeDomainLookup.supportedTypes;
 
 /**
  * 校验并规范化前端提交的后缀配置。
@@ -895,7 +903,7 @@ export function normalizeSuffixPayload(data) {
   const endpoint = String(data.endpoint || '').trim();
   if (lookupType) {
     if (!LOOKUP_TYPES.includes(lookupType)) {
-      throw new ValidationError('查询方式只能是 rdap / dnshe / whois / whois-http', 'lookupType');
+      throw new ValidationError('查询方式只能是 ' + LOOKUP_TYPES.join(' / '), 'lookupType');
     }
     if (!endpoint) {
       throw new ValidationError('选择查询方式后必须填写端点', 'endpoint');
@@ -1166,6 +1174,17 @@ export async function handleFrontend(request, env, ctx) {
 /* ---------------- 米表（公开页 + 管理接口） ---------------- */
 
 /**
+ * 页脚「免费域名」一排的数据源。
+ * 从注册表生成而不是从 KV 读：服务商官网是事实，不是配置。
+ * 用户在「免费域名」页加一条后缀时，只要 provider 名对得上，页脚就自动多一个链接，
+ * 不需要他再去「米表 → 友情链接」里手工抄一遍。
+ */
+function marketProviders() {
+  const manager = appState.freeDomainManager;
+  return manager ? manager.providerLinks() : [];
+}
+
+/**
  * 公开的米表页。**不做任何鉴权**，所以这里的每一个字段都要有明确来源：
  * 域名、注册日、到期日来自域名数据，其余（价格/卖点/分类/备注）来自
  * market-store 的归一化结果。注册商、账户、备注、巡检结论一律不进页面。
@@ -1181,7 +1200,8 @@ export async function handleMarket(request, env, ctx) {
         version: CONFIG.VERSION,
         reason: config.enabled ? '米表里还没有添加域名' : '本站暂未开放域名出售',
         // 空页也要带友链：这一页是直接分享出去的落地页，页脚空着会显得没做完
-        friends: config.friends
+        friends: config.friends,
+        providers: marketProviders()
       }), { public: true });
     }
 
@@ -1205,7 +1225,8 @@ export async function handleMarket(request, env, ctx) {
       project: PROJECT,
       version: CONFIG.VERSION,
       config,
-      items
+      items,
+      providers: marketProviders()
     }), { public: true });
   } catch (error) {
     console.error('米表页面异常:', error);

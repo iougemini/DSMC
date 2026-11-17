@@ -306,7 +306,9 @@ writeFileSync(join(outDir, 'market.html'), marketHtml({
   project: PROJECT,
   version: CONFIG.VERSION,
   config: marketConfig,
-  items: marketItems
+  items: marketItems,
+  // 预览也要带上服务商一排，否则截出来的页脚比线上少一行
+  providers: new FreeDomainManager().providerLinks()
 }));
 
 console.log('rendered ' + domains.length + ' domains → design/preview/');

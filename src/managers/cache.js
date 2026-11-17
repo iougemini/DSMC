@@ -60,13 +60,18 @@ export class CacheManager {
 
       // 免费域名兜底值陈旧检查：该后缀已配置实时查询接口，但缓存里还是
       // 'Auto-Renewal' 占位（说明是升级前的旧缓存），主动失效重查一次。
-      // 已尝试过实时查询的（liveLookup / lookupError / lookupSkipped）不再重复，
-      // 避免第三方接口故障时每次读缓存都触发一次失败查询。
+      // 已尝试过实时查询的（liveLookup / lookupError / lookupSkipped / probeState）
+      // 不再重复，避免第三方接口故障时每次读缓存都触发一次失败查询。
+      //
+      // probeState 必须算进"已尝试过"：新平台回 unsupported 时也会留下
+      // Auto-Renewal 占位，漏了这个条件就变成"每次刷新都打一次接口"，
+      // 而且是必然失败的那种
       const freeEntry = appState.freeDomainManager?.getInfo(domain);
       if (
         freeEntry && freeEntry.lookup &&
         domainData.expirationDate === 'Auto-Renewal' &&
-        !domainData.liveLookup && !domainData.lookupError && !domainData.lookupSkipped
+        !domainData.liveLookup && !domainData.lookupError && !domainData.lookupSkipped &&
+        !domainData.probeState
       ) {
         logger.info('免费域名缓存为兜底值,重新查询', { domain, type: freeEntry.lookup.type });
         await this.delete(domain);

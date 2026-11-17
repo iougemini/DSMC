@@ -367,7 +367,11 @@ export async function fetchDomainInfo(domains, options = {}) {
       }
     }
 
-    const merged = mergeCustomDomainRecord(info, live);
+    // 免费域名的「注册商」在注册表里就有，别让它依赖查询结果：
+    // wi.fs.kg 这类平台自切的命名空间，WHOIS 代理查不到注册商，页面上就是
+    // 「注册商 Unknown」配一个真实的到期日。第三条参数是那条兜底
+    const freeInfo = appState.freeDomainManager.getInfo(domain.name);
+    const merged = mergeCustomDomainRecord(info, live, freeInfo);
     // 免费后缀的永久属性来自注册表，merge 里看不到，这里补上
     merged.isPermanent = merged.isPermanent
       || appState.freeDomainManager.isPermanent(domain.name);
@@ -426,6 +430,9 @@ export async function fetchDomainInfo(domains, options = {}) {
         }
         if (whoisInfo.lookupError) processedDomain.lookupError = whoisInfo.lookupError;
         if (whoisInfo.lookupSkipped) processedDomain.lookupSkipped = true;
+        // 本次查询的结论类别（ok / unregistered / unsupported / error）。
+        // 徽标要靠它把「没接口」和「查询异常」分开，漏了这一步两者又混成一个
+        if (whoisInfo.probeState) processedDomain.probeState = whoisInfo.probeState;
       }
 
       return processedDomain;

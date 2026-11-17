@@ -23,6 +23,7 @@ export function clientScript() {
     'dnshe': ['ok', 'DNSHE 接口'],
     'whois': ['ok', 'WHOIS 实时查询'],
     'whois-proxy': ['neutral', 'WHOIS 代理'],
+    'seus': ['ok', 'S.eus 接口'],
     'registry': ['neutral', '内置注册表'],
     'manual': ['violet', '手动维护']
   };
@@ -349,7 +350,8 @@ export function clientScript() {
     var drawer = document.getElementById('drawer');
     var backdrop = document.getElementById('backdrop');
     var expText = d.status.key === 'permanent' ? '永久'
-      : (d.expirationDate === 'Auto-Renewal' ? '自动续期' : isoDate(d.expirationDate) || '—');
+      : (d.status.key === 'unregistered' || d.status.key === 'no-interface') ? '—'
+        : (d.expirationDate === 'Auto-Renewal' ? '自动续期' : isoDate(d.expirationDate) || '—');
     var ns = (d.nameServers || []).length
       ? (d.nameServers || []).map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('')
       : '<span>未获取</span>';
@@ -598,6 +600,10 @@ export function clientScript() {
         if (data[k]) lines.push(k + ': ' + data[k]);
       });
       if (data.dataSource) lines.push('dataSource: ' + data.dataSource);
+      // 查询结论类别要单独说清楚：只说 lookupError 的话，"没有接口"和
+      // "这次没查成功"看起来是同一件事，用户会一直点刷新
+      if (data.probeState === 'unsupported') lines.push('结论: 该后缀没有机器可读查询接口，需手工填写到期日');
+      if (data.probeState === 'unregistered') lines.push('结论: 注册局/平台没有这条记录');
       if (data.lookupError) lines.push('lookup: ' + data.lookupError);
       if (data.whoisError) lines.push('error: ' + data.whoisError);
       // 写没写进库要写在结果里，不然关掉抽屉再打开还是旧数据，看着像没刷成功
@@ -889,7 +895,9 @@ export function clientScript() {
           ? 'RDAP 端点，用 {domain} 占位，例如 https://rdap.example.org/domain/{domain}'
           : type === 'whois-http'
             ? '纯文本 WHOIS 的 HTTP 地址，用 {domain} 占位，例如 https://whois.example.com/{domain}'
-            : 'HTTP 接口，用 {domain} 占位';
+            : type === 'seus'
+              ? 'S.eus 的 JSON 接口，用 {domain} 占位，例如 https://s.eus/api/whois?domain={domain}'
+              : 'HTTP 接口，用 {domain} 占位';
     }
   }
 

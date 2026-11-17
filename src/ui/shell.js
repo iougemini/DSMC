@@ -104,7 +104,12 @@ export function renderPage(model) {
     '</div>' +
     // 友链是全站页脚的一部分：公开页、访客面板、管理员面板长得一样。
     // model.market 可能为空（没读配置的场景），退化成不渲染这一排
-    footerHtml({ version, project, friends: (model.market && model.market.friends) || [] }) +
+    footerHtml({
+      version,
+      project,
+      friends: (model.market && model.market.friends) || [],
+      providers: model.providers || []
+    }) +
   '</div></div>';
 
   const overlays = '<div class="backdrop" id="backdrop" data-action="close-drawer"></div>' +    '<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="域名详情"></aside>' +
@@ -145,6 +150,9 @@ export function renderPage(model) {
       isCustom: d.isCustom, isFree: d.isFree, isPermanent: d.isPermanent, manuallyEdited: d.manuallyEdited,
       dataSource: d.dataSource || null, lookupError: d.lookupError || null,
       lookupStatus: d.lookupStatus || null,
+      // 查询结论类别：抽屉要据此把「无接口」和「查询异常」的说明分开写，
+      // 只带 status.label 的话文案只能取通用值
+      probeState: d.probeState || null,
       // group 必须带出来：抽屉靠它区分"已暂停"与其他状态，缺了不会报错，
       // 只是 isSuspended 恒为 false，于是已暂停的域名仍然主推「标记已续费」
       status: {
