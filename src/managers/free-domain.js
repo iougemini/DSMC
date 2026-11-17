@@ -22,6 +22,13 @@ export const LOOKUP_ENDPOINTS = {
   digitalplat: 'https://rdap.digitalplat.org/domain/{domain}',
   dnshe: 'https://api005.dnshe.com/index.php?m=domain_hub&endpoint=whois&domain={domain}',
   ppua: 'whois.pp.ua:43',
+  // Doma.in（cctld 注册局）：一个 RDAP 服务覆盖它全部 13 个扩展名。
+  // 只认 /domain/{name} 这一种路径，直接访问根路径会返回 403 说明页，
+  // 提示「Query /domain/{name}, /nameserver/{name} or /entity/{handle}」。
+  cctld: 'https://rdap.cctld.com/domain/{domain}',
+  // FurryBox：WHOIS 文本走 HTTP，不是 43 端口。未注册也返回 200 +
+  // "Domain not registered."，所以不能靠状态码判断，得靠正文。
+  furrybox: 'https://whois.furry.box/{domain}',
   // ip6.arpa 的反向解析区没有逐区 WHOIS：IANA RDAP 只覆盖 arpa 本身与 RIR 级委派
   // （ip6.arpa / d.f.ip6.arpa 这类），用户自己的 /48、/64 反向区一律 404。
   // 见 DEFAULT_SUFFIXES 里 ip6.arpa 条目的注释，这里保留端点仅作排查用。
@@ -32,7 +39,8 @@ export const LOOKUP_ENDPOINTS = {
 export const LOOKUP_LABELS = {
   rdap: 'RDAP',
   dnshe: 'DNSHE API',
-  whois: 'WHOIS / TCP'
+  whois: 'WHOIS / TCP',
+  'whois-http': 'WHOIS / HTTP'
 };
 
 /** 配置来源的展示名 */
@@ -41,6 +49,24 @@ export const SOURCE_LABELS = {
   env: '环境变量',
   kv: 'KV 配置'
 };
+
+/**
+ * Doma.in 的 13 个免费扩展名。注册局自营，全部走同一个 RDAP 端点，
+ * 所以这里只列后缀，条目由 map 生成 —— 13 段几乎一样的字面量没必要抄 13 遍。
+ * 来源：https://rdap.cctld.com/help 的 "Extensions served"
+ */
+export const CCTLD_SUFFIXES = [
+  'wz.org', 'wz.io',
+  'com.fo', 'co.fo',
+  'co.lu', 'co.sk', 'co.ki', 'co.td',
+  'cc.sk', 'cc.td', 'cc.ag', 'cc.je',
+  'edu.ax'
+];
+
+/** FurryBox 的 6 个免费扩展名，WHOIS 文本走 HTTP */
+export const FURRYBOX_SUFFIXES = [
+  'paw.fm', 'site.tv', 'end.ac', 'qwq.name', 'xwx.me', 'owo.name'
+];
 
 /**
  * 内置默认表。
@@ -274,7 +300,40 @@ export const DEFAULT_SUFFIXES = [
     provider: 'DNSHE',
     note: '免费 MT 子域名服务',
     lookup: { type: 'dnshe', endpoint: LOOKUP_ENDPOINTS.dnshe }
-  }
+  },
+
+  // ── Doma.in：注册局自营，RDAP 可查真实注册/到期日 ────────────────
+  //
+  // 与 DigitalPlat 同一套逻辑：查询成功就用真实到期日，查询失败才回落到
+  // 「自动续期」。实测 2026-11 注册的域名到期日是 +1 年（如 wz.wz.org：
+  // 2026-11-08 → 2027-11-08），所以这些域名**是会过期的**，不是永久域名，
+  // renew 绝不能写 permanent，否则到期告警会永远沉默。
+  ...CCTLD_SUFFIXES.map(suffix => ({
+    suffix,
+    category: 'free',
+    registrar: 'doma.in',
+    renew: 'auto',
+    parentRegistered: null,
+    provider: 'Doma.in',
+    note: '免费域名（Doma.in 注册局）',
+    lookup: { type: 'rdap', endpoint: LOOKUP_ENDPOINTS.cctld }
+  })),
+
+  // ── FurryBox：WHOIS 文本走 HTTP ──────────────────────────────────
+  //
+  // 同一批后缀里既有 1 年期的普通域名，也有 Status: permanent 的永久域名
+  // （Expires 一栏写 "never (permanent)"）。两种都由查询结果决定，
+  // 这里只写兜底语义：查不到时按自动续期处理，不误报临期。
+  ...FURRYBOX_SUFFIXES.map(suffix => ({
+    suffix,
+    category: 'free',
+    registrar: 'FurryBox',
+    renew: 'auto',
+    parentRegistered: null,
+    provider: 'FurryBox',
+    note: '免费域名（FurryBox 社区）',
+    lookup: { type: 'whois-http', endpoint: LOOKUP_ENDPOINTS.furrybox }
+  }))
 ];
 
 const RENEW_MODES = new Set(['permanent', 'auto', 'manual']);

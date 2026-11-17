@@ -9,7 +9,12 @@ import {
   parseDnshe,
   FreeDomainLookup
 } from '../src/services/free-domain-lookup.js';
-import { FreeDomainManager, DEFAULT_SUFFIXES } from '../src/managers/free-domain.js';
+import {
+  FreeDomainManager,
+  DEFAULT_SUFFIXES,
+  CCTLD_SUFFIXES,
+  FURRYBOX_SUFFIXES
+} from '../src/managers/free-domain.js';
 import { WhoisService } from '../src/services/whois.js';
 
 // DigitalPlat RDAP 真实响应样例（来自官方文档）
@@ -443,6 +448,40 @@ describe('注册表内置查询端点', () => {
     }
   });
 
+  it('Doma.in 十三个后缀都配了 RDAP', () => {
+    for (const s of CCTLD_SUFFIXES) {
+      const info = m.getInfo('demo.' + s);
+      assert.ok(info, s + ' 未注册');
+      assert.equal(info.provider, 'Doma.in');
+      assert.equal(info.lookup.type, 'rdap', s + ' 缺少 rdap 配置');
+      // 注册局的 RDAP 只认 /domain/{name}，漏了这一段会拿到 403 说明页
+      assert.equal(info.lookup.endpoint, 'https://rdap.cctld.com/domain/{domain}');
+      // 这些域名是会过期的（实测 +1 年），不能按永久域名处理
+      assert.equal(info.isPermanent, false, s + ' 被误判成永久域名');
+    }
+  });
+
+  it('FurryBox 六个后缀都配了纯文本 HTTP WHOIS', () => {
+    for (const s of FURRYBOX_SUFFIXES) {
+      const info = m.getInfo('demo.' + s);
+      assert.ok(info, s + ' 未注册');
+      assert.equal(info.provider, 'FurryBox');
+      assert.equal(info.lookup.type, 'whois-http', s + ' 缺少 whois-http 配置');
+      assert.equal(info.lookup.endpoint, 'https://whois.furry.box/{domain}');
+    }
+  });
+
+  it('两个新平台的后缀不会抢走已有后缀的匹配', () => {
+    // co.lu / co.fo 这类两段后缀和 cn.mt / kz.ci 长度接近，
+    // 必须靠"最长后缀优先"各归各家
+    assert.equal(m.getInfo('a.co.lu').parent, 'co.lu');
+    assert.equal(m.getInfo('a.co.fo').parent, 'co.fo');
+    assert.equal(m.getInfo('a.com.fo').parent, 'com.fo');
+    assert.equal(m.getInfo('a.owo.name').parent, 'owo.name');
+    assert.equal(m.getInfo('a.cn.mt').parent, 'cn.mt');
+    assert.equal(m.getInfo('a.kz.ci').parent, 'kz.ci');
+  });
+
   it('pp.ua 配了 WHOIS/TCP 查询接口', () => {
     const info = m.getInfo('demo.pp.ua');
     assert.equal(info.lookup.type, 'whois');
@@ -469,13 +508,16 @@ describe('注册表内置查询端点', () => {
   });
 
   it('总后缀数符合预期', () => {
+    // 20 条手写 + Doma.in 13 + FurryBox 6 = 39
+    // 这条同时防「后缀表里出现重复项」：重复会被 Map 吞掉，size 变小
     assert.equal(m.size, DEFAULT_SUFFIXES.length);
-    assert.equal(m.size, 20);
+    assert.equal(m.size, 39);
   });
 
   it('list() 会带出 lookup 配置', () => {
+    // 39 条里只有 eu.org / is-a.dev / js.org / ip6.arpa 四个公益域名不挂查询
     const withLookup = m.list().filter(e => e.lookup);
-    assert.equal(withLookup.length, 16);
+    assert.equal(withLookup.length, 35);
   });
 });
 

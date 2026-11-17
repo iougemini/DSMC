@@ -4,6 +4,35 @@
 
 > 🚀 **v2 里程碑**：从 `2.0.0` 起，项目进入 **模块化架构** 开发阶段。`v1` 及之前为单文件 `workers.js` 历史版本。
 
+## [2.10.0] - 2026-11-17
+
+> 起因：用户给了两家免费域名平台的资料 —— Doma.in 的 13 个扩展名（共用
+> `rdap.cctld.com`）和 FurryBox 的 6 个后缀（`whois.furry.box`，WHOIS 文本走 HTTP）。
+> 设计说明见 `docs/design/DSMC-V2.10.0.md`。
+
+### 新增
+
+- 🏷️ **Doma.in 13 个扩展名** - `wz.org` / `wz.io` / `com.fo` / `co.fo` / `co.lu` /
+  `co.sk` / `co.ki` / `co.td` / `cc.sk` / `cc.td` / `cc.ag` / `cc.je` / `edu.ax`，
+  全部走注册局自营 RDAP（`https://rdap.cctld.com/domain/{domain}`），可查真实注册/到期日
+- 🏷️ **FurryBox 6 个后缀** - `paw.fm` / `site.tv` / `end.ac` / `qwq.name` / `xwx.me` /
+  `owo.name`，WHOIS 文本走 HTTP（`whois.furry.box/{domain}`）
+- 🔌 **新的查询类型 `whois-http`** - "WHOIS 文本走 HTTP"。和 `whois`（TCP 43 端口）
+  是两条路，不能混用。响应不是 JSON，走独立的纯文本分支，`Accept` 也改成 `text/plain`
+
+### 修复
+
+- 🐞 **多行 Name Servers 只解析出第一台** - FurryBox 的 NS 只有第一行带 `Name Servers:`，
+  后面是缩进的裸主机名；另外它用的是复数形式，原来只认 `Name Server` / `nameserver`
+- 🐞 **`Expires: never (permanent)` 被判成「未知」** - 换成 `9999-12-31` 哨兵值，
+  下游 `isPermanentDate` 才认得出永久域名，否则永久域名会显示成「待设置」
+- 🐞 **`Registry:` 字段没被当成注册商** - FurryBox 没有 `Registrar:`，写的是 `Registry: FurryBox`
+
+### 变更
+
+- 🔒 **HTTP 类端点写入时校验 `{domain}` 占位** - 少了占位符，所有域名都会查到同一个
+  固定地址上，而这种错配不会报错，只会让每个域名都显示别人的到期日
+
 ## [2.9.3] - 2026-10-28
 
 > 起因：用户截图指出两件事 —— 头部右侧的标题和介绍比下面那排联系方式短一截，

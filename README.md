@@ -5,7 +5,7 @@
 <img src="./logo.svg" width="120" height="120" alt="DSMC — Domain Status Manager for Cloudflare">
 
 --- 
-![Version](https://img.shields.io/badge/version-2.9.3-blue.svg)
+![Version](https://img.shields.io/badge/version-2.10.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange.svg)
 
@@ -63,7 +63,8 @@ KV 命名空间与自定义域名都照旧。**改 Worker 名称等于新建一�
 - 🔍 **WHOIS 查询** - 集成 WHOIS 代理服务，快速查询域名信息
 - 🩺 **域名巡检** - 注册局状态（`clientHold` / `pendingDelete` / 赎回期）与 DNS 解析双通道探测。
   定时任务执行，异常域名置顶显示并单独推送告警；解析正常但未配地址的域名不误报
-- 🏷️ **免费域名识别** - 内置免费/公益后缀表，自动匹配注册商，支持 RDAP / DNSHE / WHOIS-TCP 实时查询
+- 🏷️ **免费域名识别** - 内置免费/公益后缀表（39 个后缀 / 六家服务商），自动匹配注册商，
+  支持 RDAP / DNSHE / WHOIS-TCP / WHOIS-HTTP 四种实时查询
 - ♾️ **永久域名标记** - 到期日为 2999 年（DNSHE 升级永久）的域名自动标记为「永久」，不参与到期告警
 - ⚙️ **KV 动态配置** - 白名单、账户、密码、查询节奏都在页面内改，60 秒内生效，无需重新部署
 - 🔔 **到期通知** - 9 个内置渠道（飞书/钉钉/企业微信/Telegram/Server酱/PushPlus/Bark/邮件/Webhook），由 Cron 每天推送
@@ -308,7 +309,7 @@ GET {WHOIS_PROXY}/api/lookup?query={要查询的域名}
 
 请求头：
 - `Accept: application/json`
-- `User-Agent: DSMC/2.9.3`
+- `User-Agent: DSMC/2.10.0`
 - `Cache-Control: no-cache`
 
 请求默认超时 30 秒，失败后自动重试（最多 3 次）。
@@ -593,7 +594,22 @@ wrangler secret put WHOIS_PROXY
 - 增删改查免费/公益域名后缀白名单
 - 内置项可停用，也可一键恢复默认
 - 保存后 60 秒内生效，无需重新部署
-- 内置 20 个后缀，含 `ip6.arpa`（HE.net 免费委派的 IPv6 反向解析区，按永久域名处理）
+- 内置 39 个后缀，含 `ip6.arpa`（HE.net 免费委派的 IPv6 反向解析区，按永久域名处理）
+- 六家服务商，各自带查询方式：
+
+  | 服务商 | 后缀 | 查询方式 |
+  |---|---|---|
+  | eu.org / is-a.dev / js.org | 3 个公益后缀 | 仅元数据（永久） |
+  | IANA | `ip6.arpa` | 仅元数据（永久） |
+  | pp.ua | `pp.ua` | WHOIS / TCP（`whois.pp.ua:43`） |
+  | DigitalPlat | `us.kg` `dpdns.org` `xx.kg` `qzz.io` `qd.je` | RDAP |
+  | DNSHE | `us.ci` `cc.cd` `new.tg` 等 10 个 | DNSHE API |
+  | Doma.in | `wz.org` `wz.io` `co.lu` `cc.ag` `edu.ax` 等 13 个 | RDAP（`rdap.cctld.com`） |
+  | FurryBox | `site.tv` `owo.name` `paw.fm` 等 6 个 | WHOIS / HTTP（`whois.furry.box`） |
+
+> **`whois-http` 是什么**：WHOIS 文本走 HTTP 而不是 43 端口（FurryBox 就是这种）。
+> 它和 `whois`（TCP）是两种查询类型，别混用：填 `whois` 会去连 43 端口，填 `whois-http`
+> 才会走 HTTPS。这类接口未注册也返回 200，判断依据是正文里的「Domain not registered.」
 
 > **为什么 `ip6.arpa` 不做实时查询**：反向解析区没有逐区的 WHOIS/RDAP 记录。IANA RDAP 只登记到
 > `ip6.arpa` 本身与 RIR 级委派（如 `d.f.ip6.arpa`），用户自己的 `/48`、`/64` 反向区一律 404；

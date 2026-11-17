@@ -534,9 +534,9 @@ export function settingsView(model) {
         '<label class="frow"><span>DNSHE 间隔（毫秒）</span>' +
           '<input class="input" type="number" name="paceDnshe" min="0" max="10000" value="' + esc(s.paceDnshe) + '">' +
           '<span class="hint">DNSHE 官方限速 60 次/分钟，2000ms 约等于 30 次/分钟，留了余量。</span></label>' +
-        '<label class="frow"><span>WHOIS/TCP 间隔（毫秒）</span>' +
+        '<label class="frow"><span>WHOIS 间隔（毫秒）</span>' +
           '<input class="input" type="number" name="paceWhois" min="0" max="10000" value="' + esc(s.paceWhois) + '">' +
-          '<span class="hint">pp.ua 这类 43 端口查询，逐个连接。</span></label>' +
+          '<span class="hint">pp.ua 这类 43 端口查询和 FurryBox 这类 HTTP 查询共用，逐个连接。</span></label>' +
         '<label class="frow"><span>RDAP 间隔（毫秒）</span>' +
           '<input class="input" type="number" name="paceRdap" min="0" max="5000" value="' + esc(s.paceRdap) + '">' +
           '<span class="hint">DigitalPlat 相对宽松，300ms 足够。</span></label>' +
@@ -1078,6 +1078,8 @@ export function aboutView(model) {
         '<div class="card-body"><ul class="about-list">' +
           '<li><b>Cloudflare API</b>读取各账户的 Zone 列表与套餐信息，只依赖 Zone:Read 权限。</li>' +
           '<li><b>DigitalPlat RDAP</b><code>rdap.digitalplat.org</code>，覆盖 us.kg / dpdns.org / xx.kg / qzz.io / qd.je。</li>' +
+          '<li><b>Doma.in RDAP</b><code>rdap.cctld.com</code>，覆盖 wz.org / wz.io / co.lu / cc.ag / edu.ax 等 13 个扩展名。</li>' +
+          '<li><b>FurryBox WHOIS</b><code>whois.furry.box</code>，覆盖 site.tv / owo.name / paw.fm 等 6 个后缀，走 HTTP 纯文本。</li>' +
           '<li><b>DNSHE WHOIS API</b><code>api005.dnshe.com</code>，覆盖 us.ci / cc.cd / new.tg 等 10 个后缀，按 IP 限速。</li>' +
           '<li><b>pp.ua WHOIS</b><code>whois.pp.ua:43</code>，通过 TCP 直接查询注册局原始文本。</li>' +
           '<li><b>通用 WHOIS 代理</b>其余域名走 <code>WHOIS_PROXY</code>，未配置时按「未知」处理。</li>' +

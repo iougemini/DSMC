@@ -151,6 +151,7 @@ export function formsHtml() {
           <option value="rdap">RDAP</option>
           <option value="dnshe">DNSHE API</option>
           <option value="whois">WHOIS / TCP</option>
+          <option value="whois-http">WHOIS / HTTP（纯文本）</option>
         </select></label>
         <label class="frow" data-endpoint-row hidden><span>查询端点</span><input class="input" name="endpoint" placeholder="whois.pp.ua:43"></label>
       </div>

@@ -38,6 +38,48 @@ Status:ok
 Name Server:NS1.UADNS.COM
 `;
 
+// whois.furry.box 的真实响应（HTTP 纯文本，字段冒号后有空格）
+const FURRYBOX_REGISTERED = `% whois.furry.box
+% Query: z.site.tv
+
+Domain Name:      z.site.tv
+Registry:         FurryBox
+Suffix:           site.tv
+Status:           active
+Created:          2026-11-14 17:13:59 UTC
+Expires:          2027-11-14 17:13:59 UTC
+DNS Records:      0
+Name Servers:     ns1.furrydns.com
+                  ns2.furrydns.com
+                  (FurryBox default)
+
+Registrant:       not disclosed
+% The owner has not opted in to WHOIS disclosure.
+
+% Queried at 2026-11-17 04:18:42 UTC
+% https://www.furry.box/whois
+`;
+
+// 永久域名：到期日一栏不是日期
+const FURRYBOX_PERMANENT = `% whois.furry.box
+Domain Name:      nic.owo.name
+Registry:         FurryBox
+Status:           permanent
+Created:          2026-10-29 14:44:43 UTC
+Expires:          never (permanent)
+Name Servers:     ns1.furrydns.com
+                  ns2.furrydns.com
+`;
+
+// 未注册：HTTP 200，正文写 "Domain not registered."
+const FURRYBOX_UNREGISTERED = `% whois.furry.box
+% Query: nope-does-not-exist.site.tv
+
+Domain not registered.
+
+% The suffix belongs to FurryBox, this name is available.
+`;
+
 describe('parseWhoisText', () => {
   it('解析 pp.ua 的真实文本响应', () => {
     const r = parseWhoisText(PPUA_REGISTERED);
@@ -77,6 +119,36 @@ describe('parseWhoisText', () => {
 
   it('缺少 Domain Name 的文本不当作有效结果', () => {
     assert.equal(parseWhoisText('Status: ok\nRegistrar: foo'), null);
+  });
+
+  // ── FurryBox：字段冒号后有空格、NS 多行、永久域名不写日期 ──────────
+  it('解析 FurryBox 的 HTTP WHOIS 文本', () => {
+    const r = parseWhoisText(FURRYBOX_REGISTERED);
+    assert.equal(r.registered, true);
+    assert.equal(r.registrationDate, '2026-11-14');
+    assert.equal(r.expirationDate, '2027-11-14');
+    assert.equal(r.isPermanent, false);
+    assert.equal(r.registrar, 'FurryBox');
+  });
+
+  it('FurryBox 的 Name Servers 是多行，续行也要收进来', () => {
+    // 只有第一行带 "Name Servers:"，后面是缩进的裸主机名；
+    // 认不出来就只拿到一台 NS，页面上看着像漏了配置
+    const r = parseWhoisText(FURRYBOX_REGISTERED);
+    assert.deepEqual(r.nameServers, ['ns1.furrydns.com', 'ns2.furrydns.com']);
+  });
+
+  it('Expires: never (permanent) 判成永久域名，不是「未知」', () => {
+    const r = parseWhoisText(FURRYBOX_PERMANENT);
+    assert.equal(r.registered, true);
+    assert.equal(r.isPermanent, true);
+    assert.equal(r.expirationDate, '9999-12-31');
+  });
+
+  it('FurryBox 未注册返回 200 + 正文，也要认成未注册', () => {
+    const r = parseWhoisText(FURRYBOX_UNREGISTERED);
+    assert.equal(r.registered, false);
+    assert.equal(r.status, 'not-registered');
   });
 });
 
@@ -198,6 +270,62 @@ describe('FreeDomainLookup · WHOIS/TCP', () => {
     });
     await lookup.lookup('yuedu.pp.ua', { type: 'whois', endpoint: 'whois.pp.ua' });
     assert.equal(port, 43);
+  });
+});
+
+describe('FreeDomainLookup · WHOIS/HTTP（纯文本）', () => {
+  const spec = { type: 'whois-http', endpoint: 'https://whois.furry.box/{domain}' };
+
+  function stubFetch(body, status = 200) {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push({ url, init });
+      return {
+        ok: status >= 200 && status < 300,
+        status,
+        text: async () => body
+      };
+    };
+    return { calls, fetchImpl };
+  }
+
+  it('纯文本响应直接交给解析器，不走 JSON.parse', async () => {
+    const { calls, fetchImpl } = stubFetch(FURRYBOX_REGISTERED);
+    const lookup = new FreeDomainLookup({ fetchImpl });
+
+    const r = await lookup.lookup('z.site.tv', spec);
+    assert.equal(r.expirationDate, '2027-11-14');
+    // 走 JSON 分支的话这里会是「响应不是 JSON（可能被 WAF 拦截）」
+    assert.equal(r.error, undefined);
+    assert.equal(calls[0].url, 'https://whois.furry.box/z.site.tv');
+  });
+
+  it('Accept 头要 text/plain，不是 RDAP 的 json', async () => {
+    const { calls, fetchImpl } = stubFetch(FURRYBOX_REGISTERED);
+    const lookup = new FreeDomainLookup({ fetchImpl });
+    await lookup.lookup('z.site.tv', spec);
+    assert.equal(calls[0].init.headers.Accept, 'text/plain');
+  });
+
+  it('域名要编码进 URL', async () => {
+    const { calls, fetchImpl } = stubFetch(FURRYBOX_REGISTERED);
+    const lookup = new FreeDomainLookup({ fetchImpl });
+    await lookup.lookup('a b.site.tv', spec);
+    assert.equal(calls[0].url, 'https://whois.furry.box/a%20b.site.tv');
+  });
+
+  it('永久域名经网络层也能标成 isPermanent', async () => {
+    const { fetchImpl } = stubFetch(FURRYBOX_PERMANENT);
+    const lookup = new FreeDomainLookup({ fetchImpl });
+    const r = await lookup.lookup('nic.owo.name', spec);
+    assert.equal(r.isPermanent, true);
+  });
+
+  it('非 2xx 时降级为 error，不抛异常', async () => {
+    const { fetchImpl } = stubFetch('oops', 502);
+    const lookup = new FreeDomainLookup({ fetchImpl });
+    const r = await lookup.lookup('z.site.tv', spec);
+    assert.match(r.error, /502/);
   });
 });
 

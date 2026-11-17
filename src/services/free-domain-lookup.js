@@ -210,19 +210,32 @@ export function parseWhoisText(text) {
   const fields = new Map();
   const nameServers = [];
   const statuses = [];
+  // 上一条是不是 Name Servers：FurryBox 的 NS 是多行的，只有第一行带 key，
+  // 后面几行是缩进的裸主机名，没有冒号
+  let nsBlock = false;
 
   for (const line of body.split('\n')) {
     const idx = line.indexOf(':');
-    if (idx <= 0) continue;
+
+    if (idx <= 0) {
+      const bare = line.trim();
+      if (nsBlock && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(bare)) {
+        nameServers.push(bare.toLowerCase());
+      }
+      continue;
+    }
 
     const key = line.slice(0, idx).trim().toLowerCase();
     const value = line.slice(idx + 1).trim();
     if (!value) continue;
 
-    if (key === 'name server' || key === 'nameserver' || key === 'nserver') {
+    // 'Name Servers'（复数）是 FurryBox 的写法，和 'Name Server' 一样要收
+    if (key === 'name server' || key === 'name servers' || key === 'nameserver' || key === 'nserver') {
       nameServers.push(value.toLowerCase());
+      nsBlock = true;
       continue;
     }
+    nsBlock = false;
     if (key === 'status' || key === 'domain status') {
       statuses.push(value);
       continue;
@@ -242,25 +255,40 @@ export function parseWhoisText(text) {
   if (!domain) return null;
 
   // 'NIC.UA LLC (nic-mnt-cunic)' → 'NIC.UA LLC'
-  const registrar = (pick(['sponsoring registrar', 'registrar', 'registrar name']) || '')
+  // FurryBox 没有 Registrar 字段，写的是 Registry: FurryBox
+  const registrar = (pick(['sponsoring registrar', 'registrar', 'registrar name', 'registry']) || '')
     .replace(/\s*\([^)]*\)\s*$/, '')
     .trim();
+
+  // FurryBox 的永久域名把到期日写成 "never (permanent)"，不是日期。
+  // 换成 9999-12-31 这个哨兵值，下游 isPermanentDate 才认得出是永久域名 ——
+  // 直接丢掉的话，永久域名会显示成「待设置」，比显示错误日期更误导人
+  const expiryRaw = pick(['expiration date', 'expires', 'expiry date', 'registry expiry date', 'paid-till']);
+  const expiryValue = expiryRaw && /never|permanent/i.test(expiryRaw) ? '9999-12-31' : expiryRaw;
 
   return {
     registered: true,
     registrar: registrar || 'Unknown',
     registrationDate: parseWhoisDate(pick(['created on', 'created', 'creation date', 'registered on', 'registered'])) || 'Unknown',
-    ...expiryOf(parseWhoisDate(pick(['expiration date', 'expires', 'expiry date', 'registry expiry date', 'paid-till']))),
+    ...expiryOf(parseWhoisDate(expiryValue)),
     nameServers: nameServers.slice(0, 12),
     status: statuses.length ? statuses.join(', ') : 'active',
     source: 'whois'
   };
 }
 
+/**
+ * 返回纯文本的查询类型。
+ * whois-http 是"WHOIS 文本走 HTTP"（FurryBox），响应不是 JSON，
+ * 不能塞进 JSON.parse 那条路 —— 那样只会得到"可能被 WAF 拦截"这种误导性报错。
+ */
+const TEXT_TYPES = new Set(['whois-http']);
+
 const PARSERS = {
   rdap: parseRdap,
   dnshe: parseDnshe,
-  whois: parseWhoisText
+  whois: parseWhoisText,
+  'whois-http': parseWhoisText
 };
 
 // DigitalPlat 的 RDAP 前置了 Cloudflare WAF：用 curl 默认 UA 会拿到 403 Challenge Page，
@@ -426,7 +454,7 @@ export class FreeDomainLookup {
 
     try {
       const headers = {
-        Accept: 'application/rdap+json, application/json',
+        Accept: TEXT_TYPES.has(spec.type) ? 'text/plain' : 'application/rdap+json, application/json',
         'User-Agent': this.userAgent
       };
       if (spec.type === 'dnshe' && credential) {
@@ -464,6 +492,12 @@ export class FreeDomainLookup {
 
       // 用 text() 再手动解析：WAF 挑战页是 HTML，直接 json() 的报错信息没有诊断价值
       const text = await res.text();
+
+      // 纯文本接口（whois-http）直接交给解析器
+      if (TEXT_TYPES.has(spec.type)) {
+        return parser(text, domain) || { error: `${tag} 响应无法解析` };
+      }
+
       let data;
       try {
         data = JSON.parse(text);

@@ -858,7 +858,7 @@ export async function handleCustomDomainsApi(request) {
 
 const SUFFIX_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 const RENEW_VALUES = ['permanent', 'auto', 'manual'];
-const LOOKUP_TYPES = ['rdap', 'dnshe', 'whois'];
+const LOOKUP_TYPES = ['rdap', 'dnshe', 'whois', 'whois-http'];
 
 /**
  * 校验并规范化前端提交的后缀配置。
@@ -890,18 +890,28 @@ export function normalizeSuffixPayload(data) {
     category: data.category === 'public' ? 'public' : 'free'
   };
 
-  // 查询配置三选一：不填 = 只使用元数据兜底
+  // 查询配置：不填 = 只使用元数据兜底
   const lookupType = String(data.lookupType || '').trim().toLowerCase();
   const endpoint = String(data.endpoint || '').trim();
   if (lookupType) {
     if (!LOOKUP_TYPES.includes(lookupType)) {
-      throw new ValidationError('查询方式只能是 rdap / dnshe / whois', 'lookupType');
+      throw new ValidationError('查询方式只能是 rdap / dnshe / whois / whois-http', 'lookupType');
     }
     if (!endpoint) {
       throw new ValidationError('选择查询方式后必须填写端点', 'endpoint');
     }
     if (lookupType === 'whois' && !/^[a-z0-9.-]+(:\d{1,5})?$/i.test(endpoint)) {
       throw new ValidationError('WHOIS/TCP 端点格式应为 host 或 host:port', 'endpoint');
+    }
+    // HTTP 类端点必须是 http(s) 绝对地址，且用 {domain} 占位 ——
+    // 少了占位符，所有域名都会查到同一个固定地址上
+    if (lookupType !== 'whois') {
+      if (!/^https?:\/\/[^\s]+$/i.test(endpoint)) {
+        throw new ValidationError('HTTP 端点必须是以 http:// 或 https:// 开头的完整地址', 'endpoint');
+      }
+      if (!endpoint.includes('{domain}')) {
+        throw new ValidationError('HTTP 端点要用 {domain} 占位，例如 https://rdap.example.org/domain/{domain}', 'endpoint');
+      }
     }
     entry.lookup = { type: lookupType, endpoint };
   }

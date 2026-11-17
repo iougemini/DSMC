@@ -887,7 +887,9 @@ export function clientScript() {
         ? 'WHOIS/TCP 端点，格式 host 或 host:port，例如 whois.pp.ua:43'
         : type === 'rdap'
           ? 'RDAP 端点，用 {domain} 占位，例如 https://rdap.example.org/domain/{domain}'
-          : 'HTTP 接口，用 {domain} 占位';
+          : type === 'whois-http'
+            ? '纯文本 WHOIS 的 HTTP 地址，用 {domain} 占位，例如 https://whois.example.com/{domain}'
+            : 'HTTP 接口，用 {domain} 占位';
     }
   }
 

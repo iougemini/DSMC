@@ -498,7 +498,9 @@ function providerOf(domain) {
 
 function paceFor(type) {
   if (type === 'dnshe') return CONFIG.PACE_DNSHE;
-  if (type === 'whois') return CONFIG.PACE_WHOIS;
+  // WHOIS 的两种形态共用一套节奏：TCP（pp.ua）和 HTTP（FurryBox）都是
+  // 逐个串行查询的小注册局，没必要再拆一个设置项出来
+  if (type === 'whois' || type === 'whois-http') return CONFIG.PACE_WHOIS;
   if (type === 'rdap') return CONFIG.PACE_RDAP;
   return 500;
 }
