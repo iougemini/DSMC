@@ -63,8 +63,8 @@ KV 命名空间与自定义域名都照旧。**改 Worker 名称等于新建一�
 - 🔍 **WHOIS 查询** - 集成 WHOIS 代理服务，快速查询域名信息
 - 🩺 **域名巡检** - 注册局状态（`clientHold` / `pendingDelete` / 赎回期）与 DNS 解析双通道探测。
   定时任务执行，异常域名置顶显示并单独推送告警；解析正常但未配地址的域名不误报
-- 🏷️ **免费域名识别** - 内置免费/公益后缀表（46 个后缀 / 11 家服务商），自动匹配注册商，
-  支持 RDAP / DNSHE / WHOIS-TCP / WHOIS-HTTP / SEUS 五种实时查询。
+- 🏷️ **免费域名识别** - 内置免费/公益后缀表（49 个后缀 / 11 家服务商），自动匹配注册商，
+  支持 RDAP / DNSHE / WHOIS-TCP / WHOIS-HTTP / SEUS / Yunamo 六种实时查询。
   添加这类域名时注册商由注册表直接补齐，不依赖 WHOIS 代理能不能查到
 - ♾️ **永久域名标记** - 到期日为 2999 年（DNSHE 升级永久）的域名自动标记为「永久」，不参与到期告警
 - ⚙️ **KV 动态配置** - 白名单、账户、密码、查询节奏都在页面内改，60 秒内生效，无需重新部署
@@ -613,7 +613,7 @@ wrangler secret put WHOIS_PROXY
   | Doma.in | `wz.org` `wz.io` `co.lu` `cc.ag` `edu.ax` 等 13 个 | RDAP（`rdap.cctld.com`） |
   | FurryBox | `site.tv` `owo.name` `paw.fm` `furry.box` 等 7 个 | WHOIS / HTTP（`whois.furry.box`） |
   | S.eus | `fs.kg` `bg5.net` `is-a.si` `nastu.net` `us.mw` | SEUS API（`s.eus/api/whois`） |
-  | Yunamo | `loc.cc` | 仅元数据（平台无公开接口） |
+  | Yunamo | `loc.cc`, `abc.sd`, `vvpp.cc`, `vc.ci` | Yunamo API（`yunamo.com/api/public/whois/{domain}`，免 Key） |
 
 > **注册商由注册表补齐**：这些域名的「注册商」其实是服务商，注册表里就有，
 > 不依赖查询结果。平台自切的命名空间（`wi.fs.kg`、`xxx.loc.cc`）通用 WHOIS 代理

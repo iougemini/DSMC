@@ -24,6 +24,7 @@ export function clientScript() {
     'whois': ['ok', 'WHOIS 实时查询'],
     'whois-proxy': ['neutral', 'WHOIS 代理'],
     'seus': ['ok', 'S.eus 接口'],
+    'yunamo': ['ok', 'Yunamo 接口'],
     'registry': ['neutral', '内置注册表'],
     'manual': ['violet', '手动维护']
   };
@@ -902,7 +903,9 @@ export function clientScript() {
             ? '纯文本 WHOIS 的 HTTP 地址，用 {domain} 占位，例如 https://whois.example.com/{domain}'
             : type === 'seus'
               ? 'S.eus 的 JSON 接口，用 {domain} 占位，例如 https://s.eus/api/whois?domain={domain}'
-              : 'HTTP 接口，用 {domain} 占位';
+              : type === 'yunamo'
+                ? 'Yunamo 公开接口，用 {domain} 占位，例如 https://yunamo.com/api/public/whois/{domain}'
+                : 'HTTP 接口，用 {domain} 占位';
     }
   }
 

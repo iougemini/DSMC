@@ -347,6 +347,60 @@ export function parseSeus(data, expectedDomain) {
 }
 
 /**
+ * 解析 Yunamo 公开 WHOIS 响应（GET https://yunamo.com/api/public/whois/{domain}）。
+ *
+ * 2026-12 实测响应结构：
+ *   {
+ *     full_domain: "hello-world.loc.cc",
+ *     registered_at: "2026-10-20T03:10:51.108379Z",
+ *     expires_at: "2126-10-20T03:10:51.108379Z",
+ *     nameservers: ["mimi.ns.cloudflare.com", "osmar.ns.cloudflare.com"],
+ *     status: "active",
+ *     suspended_at: null,
+ *     suspend_reason: null
+ *   }
+ * 未注册时 HTTP 返回 404（requestOnce 已先处理），这里也兜底 200 带 error 的情况。
+ */
+export function parseYunamo(data, expectedDomain) {
+  if (!data || typeof data !== 'object') return null;
+
+  if (data.error) {
+    if (/not found/i.test(String(data.error))) {
+      return { registered: false, status: 'not-registered', source: 'yunamo' };
+    }
+    return { error: String(data.error) };
+  }
+
+  const echoed = data.full_domain || data.domain;
+  if (expectedDomain && echoed) {
+    const norm = value => String(value).trim().toLowerCase().replace(/\.$/, '');
+    if (norm(echoed) !== norm(expectedDomain)) {
+      return {
+        error: `Yunamo 返回了另一个域名的数据（请求 ${expectedDomain}，返回 ${echoed}），已丢弃`
+      };
+    }
+  }
+
+  if (!echoed && !data.registered_at && !data.expires_at) return null;
+
+  const isSuspended = Boolean(data.suspended_at) || String(data.status || '').toLowerCase() === 'suspended';
+
+  return {
+    registered: true,
+    registrar: data.registrar || 'Yunamo',
+    registrationDate: toYmd(data.registered_at) || 'Unknown',
+    ...expiryOf(data.expires_at),
+    nameServers: (Array.isArray(data.nameservers) ? data.nameservers : [])
+      .filter(Boolean)
+      .map(ns => String(ns).toLowerCase())
+      .slice(0, 12),
+    // 平台暂停态映射为标准 EPP 状态 serverHold，便于健康巡检直接识别告警
+    status: isSuspended ? 'serverHold' : (data.status || 'active'),
+    source: 'yunamo'
+  };
+}
+
+/**
  * 返回纯文本的查询类型。
  * whois-http 是"WHOIS 文本走 HTTP"（FurryBox），响应不是 JSON，
  * 不能塞进 JSON.parse 那条路 —— 那样只会得到"可能被 WAF 拦截"这种误导性报错。
@@ -358,7 +412,8 @@ const PARSERS = {
   dnshe: parseDnshe,
   whois: parseWhoisText,
   'whois-http': parseWhoisText,
-  seus: parseSeus
+  seus: parseSeus,
+  yunamo: parseYunamo
 };
 
 // DigitalPlat 的 RDAP 前置了 Cloudflare WAF：用 curl 默认 UA 会拿到 403 Challenge Page，

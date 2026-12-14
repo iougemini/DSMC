@@ -13,7 +13,7 @@ import { mergeCustomDomainRecord } from './domain-merge.js';
  * 新增平台查询类型时记得同步这里 —— 漏了不会报错，只是那个平台的数据
  * 永远写不进自定义域名记录，表现是"点了刷新，到期日还是旧的"。
  */
-export const LIVE_SOURCES = new Set(['rdap', 'dnshe', 'whois', 'whois-proxy', 'seus']);
+export const LIVE_SOURCES = new Set(['rdap', 'dnshe', 'whois', 'whois-proxy', 'seus', 'yunamo']);
 
 /** 没写进库、且值得让用户知道的原因。not-custom / saved 都是正常情况 */
 export const SYNC_PROBLEMS = new Set(['no-live-data', 'missing', 'manual-frozen']);

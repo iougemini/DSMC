@@ -32,6 +32,9 @@ export const LOOKUP_ENDPOINTS = {
   // S.eus：JSON 接口，用 state 区分三种情况（found / nomatch / unsupported）。
   // 注意它**不接受 apex 查询**：查 fs.kg 本身会 502，只能查 xxx.fs.kg。
   seus: 'https://s.eus/api/whois?domain={domain}',
+  // Yunamo：公开 JSON 接口，无需 API Key。已注册返回 200（含 full_domain /
+  // registered_at / expires_at / nameservers / status），未注册或 apex 返回 404。
+  yunamo: 'https://yunamo.com/api/public/whois/{domain}',
   // ip6.arpa 的反向解析区没有逐区 WHOIS：IANA RDAP 只覆盖 arpa 本身与 RIR 级委派
   // （ip6.arpa / d.f.ip6.arpa 这类），用户自己的 /48、/64 反向区一律 404。
   // 见 DEFAULT_SUFFIXES 里 ip6.arpa 条目的注释，这里保留端点仅作排查用。
@@ -44,7 +47,8 @@ export const LOOKUP_LABELS = {
   dnshe: 'DNSHE API',
   whois: 'WHOIS / TCP',
   'whois-http': 'WHOIS / HTTP',
-  seus: 'SEUS API'
+  seus: 'SEUS API',
+  yunamo: 'Yunamo API'
 };
 
 /** 配置来源的展示名 */
@@ -117,6 +121,15 @@ export const FURRYBOX_SUFFIXES = [
  */
 export const SEUS_SUFFIXES = [
   'bg5.net', 'fs.kg', 'is-a.si', 'nastu.net', 'us.mw'
+];
+
+/**
+ * Yunamo（yunamo.com，开源在 nodeloc/yunamo）的免费后缀。
+ * 公开接口 GET https://yunamo.com/api/public/whois/{domain} 无需 Key，
+ * 未注册与 apex 查询均返回 HTTP 404 + {"error":"Domain not found"}。
+ */
+export const YUNAMO_SUFFIXES = [
+  'loc.cc', 'abc.sd', 'vvpp.cc', 'vc.ci'
 ];
 
 /**
@@ -409,27 +422,23 @@ export const DEFAULT_SUFFIXES = [
     lookup: { type: 'seus', endpoint: LOOKUP_ENDPOINTS.seus }
   })),
 
-  // ── Yunamo：只做识别，不挂查询 ──────────────────────────────────
+  // ── Yunamo：公开 JSON WHOIS 接口（免 Key）───────────────────────
   //
-  // 平台（yunamo.com，开源在 nodeloc/yunamo）把 loc.cc 切给用户注册三级名，
-  // 但它**没有可用的公开查询接口**：
-  //   - GET /whois/{domain}      是 Vite SPA 页面，HTML 是空壳，数据由前端拉
-  //   - GET /api/domains/{domain} 返回 {"error":"Unauthorized"}
-  // 抓 HTML 解析在这里是行不通的 —— 服务端拿到的是没有数据的骨架。所以只做
-  // 识别，让它在界面上显示「自动续期」，而不是挂一个必然失败或必然解析空的查询。
-  //
-  // 实测 hello-world.loc.cc：注册 2026-10-20、到期 2126-10-20（100 年期）。
-  // 2126 不触发永久判定（阈值 2900），会显示成"还有三万多天"——那是真实记录，
-  // 不是 bug。要显示得更顺眼得给平台单独加"百年期"语义，本轮不做。
-  {
-    suffix: 'loc.cc',
+  // 平台（yunamo.com，开源在 nodeloc/yunamo）提供免鉴权的公开查询端点：
+  //   GET https://yunamo.com/api/public/whois/{domain}
+  // 实测 hello-world.loc.cc：注册 2026-10-20、到期 2126-10-20（100 年期），
+  // 返回 full_domain / registered_at / expires_at / nameservers / status；
+  // 未注册或查父域 apex 返回 404。2126 不触发永久判定（阈值 2900），按真实天数显示。
+  ...YUNAMO_SUFFIXES.map(suffix => ({
+    suffix,
     category: 'free',
     registrar: 'Yunamo',
     renew: 'auto',
     parentRegistered: null,
     provider: 'Yunamo',
-    note: '免费域名（Yunamo 社区，平台未提供公开查询接口）'
-  }
+    note: '免费域名（Yunamo 社区）',
+    lookup: { type: 'yunamo', endpoint: LOOKUP_ENDPOINTS.yunamo }
+  }))
 ];
 
 const RENEW_MODES = new Set(['permanent', 'auto', 'manual']);

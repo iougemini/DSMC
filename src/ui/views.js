@@ -1084,7 +1084,7 @@ export function aboutView(model) {
           '<li><b>Doma.in RDAP</b><code>rdap.cctld.com</code>，覆盖 wz.org / wz.io / co.lu / cc.ag / edu.ax 等 13 个扩展名。</li>' +
           '<li><b>FurryBox WHOIS</b><code>whois.furry.box</code>，覆盖 site.tv / owo.name / paw.fm / furry.box 等 7 个后缀，走 HTTP 纯文本。</li>' +
           '<li><b>S.eus API</b><code>s.eus/api/whois</code>，BYOS 平台，当前覆盖 fs.kg / bg5.net / is-a.si / nastu.net / us.mw。目录会随平台变化。</li>' +
-          '<li><b>Yunamo</b><code>yunamo.com</code>，覆盖 loc.cc。平台没有公开查询接口（<code>/whois/{domain}</code> 是前端渲染的空壳，<code>/api/domains/{domain}</code> 需要认证），只做识别。</li>' +
+          '<li><b>Yunamo API</b><code>yunamo.com/api/public/whois/{domain}</code>，免 Key 公开接口，覆盖 loc.cc / abc.sd / vvpp.cc / vc.ci。</li>' +
           '<li><b>DNSHE WHOIS API</b><code>api005.dnshe.com</code>，覆盖 us.ci / cc.cd / new.tg 等 10 个后缀，按 IP 限速。</li>' +
           '<li><b>pp.ua WHOIS</b><code>whois.pp.ua:43</code>，通过 TCP 直接查询注册局原始文本。</li>' +
           '<li><b>通用 WHOIS 代理</b>其余域名走 <code>WHOIS_PROXY</code>，未配置时按「未知」处理。</li>' +

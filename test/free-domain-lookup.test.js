@@ -8,6 +8,7 @@ import {
   parseRdap,
   parseDnshe,
   parseSeus,
+  parseYunamo,
   FreeDomainLookup
 } from '../src/services/free-domain-lookup.js';
 import {
@@ -15,7 +16,8 @@ import {
   DEFAULT_SUFFIXES,
   CCTLD_SUFFIXES,
   FURRYBOX_SUFFIXES,
-  SEUS_SUFFIXES
+  SEUS_SUFFIXES,
+  YUNAMO_SUFFIXES
 } from '../src/managers/free-domain.js';
 import { WhoisService, errorStateOf } from '../src/services/whois.js';
 
@@ -319,6 +321,69 @@ describe('parseSeus', () => {
   });
 });
 
+describe('parseYunamo', () => {
+  // 2026-12 实测 hello-world.loc.cc 公开接口响应
+  const ACTIVE = {
+    full_domain: 'hello-world.loc.cc',
+    registered_at: '2026-10-20T03:10:51.108379Z',
+    expires_at: '2126-10-20T03:10:51.108379Z',
+    nameservers: ['MIMI.NS.CLOUDFLARE.COM', 'osmar.ns.cloudflare.com'],
+    status: 'active',
+    suspended_at: null,
+    suspend_reason: null
+  };
+
+  it('解析注册日、到期日、NS 与默认注册商', () => {
+    const r = parseYunamo(ACTIVE, 'hello-world.loc.cc');
+    assert.equal(r.registered, true);
+    assert.equal(r.registrar, 'Yunamo');
+    assert.equal(r.registrationDate, '2026-10-20');
+    assert.equal(r.expirationDate, '2126-10-20');
+    assert.equal(r.isPermanent, false);
+    assert.deepEqual(r.nameServers, ['mimi.ns.cloudflare.com', 'osmar.ns.cloudflare.com']);
+    assert.equal(r.status, 'active');
+    assert.equal(r.source, 'yunamo');
+  });
+
+  it('暂停状态映射为 serverHold 便于巡检告警', () => {
+    const r = parseYunamo({ ...ACTIVE, status: 'suspended', suspended_at: '2026-12-01T00:00:00Z' }, 'hello-world.loc.cc');
+    assert.equal(r.status, 'serverHold');
+  });
+
+  it('回显域名不一致时丢弃整条数据', () => {
+    const r = parseYunamo(ACTIVE, 'other.loc.cc');
+    assert.match(r.error, /另一个域名/);
+    assert.equal(r.registered, undefined);
+  });
+
+  it('Domain not found 识别为未注册，空/脏响应返回 null', () => {
+    const miss = parseYunamo({ error: 'Domain not found' }, 'nope.loc.cc');
+    assert.equal(miss.registered, false);
+    assert.equal(miss.source, 'yunamo');
+    assert.equal(parseYunamo({}, 'nope.loc.cc'), null);
+    assert.equal(parseYunamo(null, 'nope.loc.cc'), null);
+  });
+
+  it('FreeDomainLookup 调用 Yunamo 免 Key 公开接口且 404 返回未注册', async () => {
+    const spec = { type: 'yunamo', endpoint: 'https://yunamo.com/api/public/whois/{domain}' };
+    let seenUrl = '';
+    const lookupOk = new FreeDomainLookup({
+      fetchImpl: async url => {
+        seenUrl = url;
+        return { ok: true, status: 200, text: async () => JSON.stringify(ACTIVE) };
+      }
+    });
+    const okRes = await lookupOk.lookup('hello-world.loc.cc', spec);
+    assert.equal(seenUrl, 'https://yunamo.com/api/public/whois/hello-world.loc.cc');
+    assert.equal(okRes.expirationDate, '2126-10-20');
+
+    const lookup404 = new FreeDomainLookup({ fetchImpl: fakeFetch({ error: 'Domain not found' }, 404) });
+    const missRes = await lookup404.lookup('nope.vc.ci', spec);
+    assert.equal(missRes.registered, false);
+    assert.equal(missRes.source, 'yunamo');
+  });
+});
+
 describe('FreeDomainLookup 网络层', () => {
   const spec = { type: 'rdap', endpoint: 'https://rdap.digitalplat.org/domain/{domain}' };
 
@@ -574,27 +639,29 @@ describe('注册表内置查询端点', () => {
   });
 
   it('总后缀数符合预期', () => {
-    // 20 条手写 + Doma.in 13 + FurryBox 7 + S.eus 5 + Yunamo 1 = 46
+    // 20 条手写 + Doma.in 13 + FurryBox 7 + S.eus 5 + Yunamo 4 = 49
     // 这条同时防「后缀表里出现重复项」：重复会被 Map 吞掉，size 变小
     assert.equal(m.size, DEFAULT_SUFFIXES.length);
-    assert.equal(m.size, 46);
+    assert.equal(m.size, 49);
   });
 
   it('list() 会带出 lookup 配置', () => {
-    // 46 条里只有 eu.org / is-a.dev / js.org / ip6.arpa 四个公益域名
-    // 和 loc.cc（平台没有公开接口）不挂查询
+    // 49 条里只有 eu.org / is-a.dev / js.org / ip6.arpa 四个公益域名不挂查询
     const withLookup = m.list().filter(e => e.lookup);
-    assert.equal(withLookup.length, 41);
+    assert.equal(withLookup.length, 45);
   });
 
-  it('Yunamo 的 loc.cc 只做识别，不挂必然失败的查询', () => {
-    const info = m.getInfo('hello-world.loc.cc');
-    assert.ok(info, 'loc.cc 未注册');
-    assert.equal(info.provider, 'Yunamo');
-    assert.equal(info.renewMode, 'auto');
-    // /whois/{domain} 是 Vite SPA 空壳，/api/domains/{domain} 要认证，
-    // 挂任何查询都只会得到"查不到"
-    assert.equal(info.lookup, null);
+  it('Yunamo 的四个后缀都配了免 Key 公开 JSON 接口', () => {
+    assert.deepEqual(YUNAMO_SUFFIXES, ['loc.cc', 'abc.sd', 'vvpp.cc', 'vc.ci']);
+    for (const s of YUNAMO_SUFFIXES) {
+      const info = m.getInfo('hello-world.' + s);
+      assert.ok(info, s + ' 未注册');
+      assert.equal(info.provider, 'Yunamo');
+      assert.equal(info.registrar, 'Yunamo');
+      assert.equal(info.renewMode, 'auto');
+      assert.equal(info.lookup.type, 'yunamo', s + ' 缺少 yunamo 配置');
+      assert.equal(info.lookup.endpoint, 'https://yunamo.com/api/public/whois/{domain}');
+    }
   });
 
   it('FurryBox 自己的父域也在表里', () => {
