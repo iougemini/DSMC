@@ -1,7 +1,7 @@
 import { appState } from './app-state.js';
 import { CONFIG, PROJECT, getLocale, t } from './config.js';
 import { getCookie, verifyAuthToken, createAuthToken, createCookieHeader, createClearCookieHeader } from './auth.js';
-import { validateDomain, validateAction } from './validators.js';
+import { validateDomain, validateAction, validateExternalHttpUrl, validateWhoisTcpEndpoint } from './validators.js';
 import { ApiError, ERROR_CODES, ValidationError, createErrorResponse, createSuccessResponse } from './errors.js';
 import { AUDIT_EVENTS, getAuditLogger, logger } from './logger.js';
 import { getRateLimiter, RATE_LIMIT_CONFIG } from './rate-limiter.js';
@@ -24,7 +24,7 @@ import {
   upsertEntry,
   dropEntry
 } from './managers/free-domain-store.js';
-import { makeId } from './managers/kv-config.js';
+import { makeSecret } from './managers/kv-config.js';
 import {
   publicSettings,
   normalizeSettingsPatch,
@@ -57,6 +57,34 @@ import { channelMetas } from './services/notify.js';
 import { generateHTML, generateLoginHTML } from './ui/index.js';
 import { loadMarketConfig, saveMarketConfig } from './managers/market-store.js';
 import { marketHtml, marketEmptyHtml } from './ui/market.js';
+function getClientIp(request) {
+  if (!request || !request.headers) return 'unknown';
+  const cfIp = request.headers.get('CF-Connecting-IP');
+  if (cfIp) return cfIp.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) return xff.split(',')[0].trim() || 'unknown';
+  return 'unknown';
+}
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+};
+
+function loginPageResponse(html, status = 200, extraHeaders = {}) {
+  return new Response(html, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
+      ...extraHeaders
+    }
+  });
+}
+
 /**
  * 任一有效会话即可，返回角色名（'admin' / 'access'），都没有就返回 null。
  *
@@ -91,7 +119,7 @@ export async function handleManualQuery(request) {
   }
 
   // 速率限制检查
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  const ip = getClientIp(request);
   const limiter = getRateLimiter(appState.env);
   if (limiter) {
     const { allowed, remaining, retryAfter } = await limiter.checkApiLimit(ip);
@@ -133,9 +161,10 @@ export async function handleManualQuery(request) {
       throw error;
     }
 
-    console.log('✅ 手动查询域名: ' + domain);
+    const forceRefresh = Boolean(data.forceRefresh || data.force);
+    console.log('✅ 手动查询域名: ' + domain + (forceRefresh ? '（强制刷新）' : ''));
     const service = getWhoisService();
-    const whoisInfo = await service.query(domain);
+    const whoisInfo = await service.query(domain, { forceRefresh });
 
     return new Response(JSON.stringify(whoisInfo), {
       headers: { 'Content-Type': 'application/json' }
@@ -381,9 +410,13 @@ export async function handleSettingsApi(request) {
       }
     }
 
-    // 密码改了要保证 token 签名密钥存在，否则已签发的 cookie 会全部失效且无法重建
-    if ((patch.accessPassword || patch.adminPassword) && !appState.settings.tokenSecret) {
-      patch.tokenSecret = makeId('ts');
+    // 密码改了要保证 256-bit 高熵 token 签名密钥存在（修复旧版 makeId 仅 32-bit 熵的提权隐患）；
+    // 若库里躺着旧版 8 位十六进制短密钥，也一并升级为 256-bit 密钥。
+    // 角色隔离与改密失效已由 auth.js 的 getTokenSecret 混入密码哈希指纹兜底。
+    const currentSecret = String((appState.settings && appState.settings.tokenSecret) || '');
+    const isWeakLegacySecret = /^ts_[0-9a-f]{8}$/i.test(currentSecret);
+    if ((patch.accessPassword || patch.adminPassword) && !patch.tokenSecret && (!currentSecret || isWeakLegacySecret)) {
+      patch.tokenSecret = makeSecret(32, 'ts');
     }
 
     const saved = await saveSettings(kv, patch);
@@ -908,10 +941,10 @@ export function normalizeSuffixPayload(data) {
     if (!endpoint) {
       throw new ValidationError('选择查询方式后必须填写端点', 'endpoint');
     }
-    if (lookupType === 'whois' && !/^[a-z0-9.-]+(:\d{1,5})?$/i.test(endpoint)) {
-      throw new ValidationError('WHOIS/TCP 端点格式应为 host 或 host:port', 'endpoint');
+    if (lookupType === 'whois') {
+      validateWhoisTcpEndpoint(endpoint, 'endpoint');
     }
-    // HTTP 类端点必须是 http(s) 绝对地址，且用 {domain} 占位 ——
+    // HTTP 类端点必须是 http(s) 公网绝对地址，且用 {domain} 占位 ——
     // 少了占位符，所有域名都会查到同一个固定地址上
     if (lookupType !== 'whois') {
       if (!/^https?:\/\/[^\s]+$/i.test(endpoint)) {
@@ -920,6 +953,7 @@ export function normalizeSuffixPayload(data) {
       if (!endpoint.includes('{domain}')) {
         throw new ValidationError('HTTP 端点要用 {domain} 占位，例如 https://rdap.example.org/domain/{domain}', 'endpoint');
       }
+      validateExternalHttpUrl(endpoint, 'endpoint');
     }
     entry.lookup = { type: lookupType, endpoint };
   }
@@ -1082,6 +1116,7 @@ export function htmlResponse(request, html, options = {}) {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': isPublic ? 'public, max-age=60, must-revalidate' : 'private, no-cache, must-revalidate',
     'ETag': etag,
+    ...SECURITY_HEADERS,
     ...(isPublic ? {} : { Vary: 'Cookie' })
   };
 
@@ -1167,7 +1202,10 @@ export async function handleFrontend(request, env, ctx) {
     return htmlResponse(request, generateHTML(domainsWithInfo, false, { pending, market }));
   } catch (error) {
     console.error('前台页面异常:', error);
-    return new Response(`页面加载失败: ${error.message}`, { status: 500 });
+    return new Response('页面加载失败，请稍后重试', {
+      status: 500,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }
+    });
   }
 }
 
@@ -1230,7 +1268,10 @@ export async function handleMarket(request, env, ctx) {
     }), { public: true });
   } catch (error) {
     console.error('米表页面异常:', error);
-    return new Response(`页面加载失败: ${error.message}`, { status: 500 });
+    return new Response('页面加载失败，请稍后重试', {
+      status: 500,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }
+    });
   }
 }
 
@@ -1310,13 +1351,16 @@ export async function handleAdmin(request, env, ctx) {
     return htmlResponse(request, generateHTML(domainsWithInfo, true, { pending, market }));
   } catch (error) {
     console.error('管理页面异常:', error);
-    return new Response(`管理页面加载失败: ${error.message}`, { status: 500 });
+    return new Response('管理页面加载失败，请稍后重试', {
+      status: 500,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }
+    });
   }
 }
 
 export async function handleLogin(request, env) {
   const locale = getLocale(request);
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  const ip = getClientIp(request);
   const limiter = getRateLimiter(env);
   const logger = getAuditLogger(env);
 
@@ -1324,25 +1368,23 @@ export async function handleLogin(request, env) {
     if (limiter) {
       const isLocked = await limiter.isLockedOut(ip);
       if (isLocked) {
-        return new Response(generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.locked')), {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-          status: 429
-        });
-      }
-
-      const rateCheck = await limiter.checkLoginLimit(ip);
-      if (!rateCheck.allowed) {
-        return new Response(generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.rateLimited', { seconds: rateCheck.retryAfter })), {
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Retry-After": String(rateCheck.retryAfter)
-          },
-          status: 429
-        });
+        return loginPageResponse(generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.locked')), 429);
       }
     }
 
     if (request.method === "POST") {
+      if (limiter) {
+        // 仅在 POST 提交密码时扣减尝试配额，避免 GET 打开/刷新登录页误耗尽次数
+        const rateCheck = await limiter.checkLoginLimit(ip);
+        if (!rateCheck.allowed) {
+          return loginPageResponse(
+            generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.rateLimited', { seconds: rateCheck.retryAfter })),
+            429,
+            { "Retry-After": String(rateCheck.retryAfter) }
+          );
+        }
+      }
+
       const formData = await request.formData();
       const password = formData.get("password");
 
@@ -1362,7 +1404,8 @@ export async function handleLogin(request, env) {
           status: 302,
           headers: {
             "Location": "/",
-            "Set-Cookie": createCookieHeader('access_token', token, maxAge, isHttps)
+            "Set-Cookie": createCookieHeader('access_token', token, maxAge, isHttps),
+            ...SECURITY_HEADERS
           }
         });
       } else {
@@ -1371,25 +1414,20 @@ export async function handleLogin(request, env) {
         if (limiter) await limiter.recordFailedLogin(ip);
         if (logger) await logger.log(AUDIT_EVENTS.LOGIN_FAILED, { reason: 'invalid_password' }, request);
 
-        return new Response(generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.error')), {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-          status: 401
-        });
+        return loginPageResponse(generateLoginHTML(t(locale, 'login.title'), "/login", t(locale, 'login.error')), 401);
       }
     }
 
-    return new Response(generateLoginHTML(t(locale, 'login.title'), "/login"), {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
-    });
+    return loginPageResponse(generateLoginHTML(t(locale, 'login.title'), "/login"));
   } catch (error) {
     console.error('登录处理异常:', error);
-    return createErrorResponse(new ApiError(ERROR_CODES.INTERNAL_ERROR, error.message, 500));
+    return createErrorResponse(new ApiError(ERROR_CODES.INTERNAL_ERROR, '登录处理失败，请稍后重试', 500));
   }
 }
 
 export async function handleAdminLogin(request, env) {
   const locale = getLocale(request);
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  const ip = getClientIp(request);
   const limiter = getRateLimiter(env);
   const logger = getAuditLogger(env);
 
@@ -1399,25 +1437,22 @@ export async function handleAdminLogin(request, env) {
     if (limiter) {
       const isLocked = await limiter.isLockedOut(`admin:${ip}`);
       if (isLocked) {
-        return new Response(generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'login.locked')), {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-          status: 429
-        });
-      }
-
-      const rateCheck = await limiter.checkLimit(`admin:${ip}`, 3, RATE_LIMIT_CONFIG.LOGIN_WINDOW_MS);
-      if (!rateCheck.allowed) {
-        return new Response(generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'login.rateLimited', { seconds: rateCheck.retryAfter })), {
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Retry-After": String(rateCheck.retryAfter)
-          },
-          status: 429
-        });
+        return loginPageResponse(generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'login.locked')), 429);
       }
     }
 
     if (request.method === "POST") {
+      if (limiter) {
+        const rateCheck = await limiter.checkLimit(`admin:${ip}`, 3, RATE_LIMIT_CONFIG.LOGIN_WINDOW_MS);
+        if (!rateCheck.allowed) {
+          return loginPageResponse(
+            generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'login.rateLimited', { seconds: rateCheck.retryAfter })),
+            429,
+            { "Retry-After": String(rateCheck.retryAfter) }
+          );
+        }
+      }
+
       console.log("处理POST登录表单");
       const formData = await request.formData();
       const password = formData.get("password");
@@ -1438,7 +1473,8 @@ export async function handleAdminLogin(request, env) {
           status: 302,
           headers: {
             "Location": "/admin",
-            "Set-Cookie": createCookieHeader('admin_token', token, maxAge, isHttps)
+            "Set-Cookie": createCookieHeader('admin_token', token, maxAge, isHttps),
+            ...SECURITY_HEADERS
           }
         });
       } else {
@@ -1447,19 +1483,14 @@ export async function handleAdminLogin(request, env) {
         if (limiter) await limiter.recordFailedLogin(`admin:${ip}`);
         if (logger) await logger.log(AUDIT_EVENTS.ADMIN_LOGIN_FAILED, { reason: 'invalid_password' }, request);
 
-        return new Response(generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'admin.error')), {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-          status: 401
-        });
+        return loginPageResponse(generateLoginHTML(t(locale, 'admin.title'), "/admin-login", t(locale, 'admin.error')), 401);
       }
     }
 
-    return new Response(generateLoginHTML(t(locale, 'admin.title'), "/admin-login"), {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
-    });
+    return loginPageResponse(generateLoginHTML(t(locale, 'admin.title'), "/admin-login"));
   } catch (error) {
     console.error('管理员登录异常:', error);
-    return createErrorResponse(new ApiError(ERROR_CODES.INTERNAL_ERROR, error.message, 500));
+    return createErrorResponse(new ApiError(ERROR_CODES.INTERNAL_ERROR, '管理员登录处理失败，请稍后重试', 500));
   }
 }
 
@@ -1553,8 +1584,6 @@ export async function handleAuditLogs(request, env) {
 export async function handleWhoisRequest(request, domain) {
   try {
     // 访客也能点域名页的「刷新 WHOIS」，所以不要求 admin —— 但必须登录。
-    // 这道校验原本是缺的：未登录就能让 Worker 去查任意域名（消耗第三方配额），
-    // 而且查到的结果还会回写 KV
     const session = await requireAnySession(request);
     if (!session) {
       return new Response(JSON.stringify({
@@ -1566,60 +1595,99 @@ export async function handleWhoisRequest(request, domain) {
       });
     }
 
-    console.log('处理WHOIS请求: ' + domain);
-
-    if (!domain) {
-      return new Response(JSON.stringify({
-        error: true,
-        message: '域名参数不能为空'
-      }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+    // 速率限制检查，防止借抽屉接口刷爆上游 WHOIS 配额与 KV 写额度
+    const ip = getClientIp(request);
+    const limiter = getRateLimiter(appState.env);
+    if (limiter) {
+      const { allowed, retryAfter } = await limiter.checkApiLimit(ip);
+      if (!allowed) {
+        return new Response(JSON.stringify({
+          error: true,
+          message: '请求过于频繁，请稍后重试'
+        }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': String(retryAfter || 60)
+          }
+        });
+      }
     }
 
-    const service = getWhoisService();
-    // 这是抽屉里的「刷新 WHOIS」，用户点了就是想要新数据，
-    // 读缓存返回同一条旧记录等于没刷新
-    const whoisInfo = await service.query(domain, { forceRefresh: true });
-
-    // 查到真数据才回写，规则见 syncCustomDomainFromLookup：
-    // 注册表兜底值、查询报错不覆盖；用户手工改过的记录在这里**照写**，
-    // 因为点「刷新 WHOIS」就是明确要求用最新数据
-    const sync = await syncCustomDomainFromLookup(domain, whoisInfo, { explicit: true });
-
-    // 检查是否有原始数据
-    let rawData = null;
-    if (!appState.freeDomainManager.isFree(domain) && CONFIG.WHOIS_PROXY) {
-      try {
-        const response = await fetch(`${CONFIG.WHOIS_PROXY}/api/lookup?query=${domain}`, {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'User-Agent': `DSMC/${CONFIG.VERSION}`,
-          },
-          signal: AbortSignal.timeout(CONFIG.TIMEOUT)
+    // 严格校验域名格式，拦截路径遍历与上游代理参数注入
+    let validDomain;
+    try {
+      validDomain = validateDomain(domain);
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        return new Response(JSON.stringify({
+          error: true,
+          message: error.userMessage,
+          field: error.field
+        }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
         });
-
-        if (response.ok) {
-          const data = await response.json();
-          rawData = data.result?.rawWhoisContent || data.rawData || data.raw_data;
-        }
-      } catch (error) {
-        console.warn('获取原始WHOIS数据失败: ' + domain, error.message);
       }
+      throw error;
+    }
+
+    const isAdminSession = session === 'admin';
+    console.log('处理WHOIS请求: ' + validDomain + ' (' + session + ')');
+
+    const service = getWhoisService();
+    let whoisInfo;
+    let sync = { saved: false, reason: 'readonly' };
+    let rawData = null;
+
+    if (isAdminSession) {
+      // 管理员点「刷新 WHOIS」：强制穿透缓存，并将有效实时结果同步写回自定义域名记录
+      whoisInfo = await service.query(validDomain, { forceRefresh: true });
+      sync = await syncCustomDomainFromLookup(validDomain, whoisInfo, { explicit: true });
+
+      if (!appState.freeDomainManager.isFree(validDomain) && CONFIG.WHOIS_PROXY) {
+        try {
+          const response = await fetch(`${CONFIG.WHOIS_PROXY}/api/lookup?query=${encodeURIComponent(validDomain)}`, {
+            method: 'GET',
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': `DSMC/${CONFIG.VERSION}`,
+            },
+            signal: AbortSignal.timeout(CONFIG.TIMEOUT)
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            rawData = data.result?.rawWhoisContent || data.rawData || data.raw_data;
+          }
+        } catch (error) {
+          console.warn('获取原始WHOIS数据失败: ' + validDomain, error.message);
+        }
+      }
+    } else {
+      // 只读访客：仅允许对本站纳管域名在缓存缺失时补查，非纳管域名仅读缓存，且绝不改写 KV 自定义域名记录
+      await appState.customDomainManager.loadFromKV();
+      let managed = Boolean(appState.customDomainManager.getDomain(validDomain));
+      if (!managed) {
+        const zones = await fetchCloudflareDomainsInfo();
+        managed = zones.some(z => String(z && z.name || '').toLowerCase() === validDomain);
+      }
+      whoisInfo = await service.query(validDomain, {
+        forceRefresh: false,
+        cacheOnly: !managed
+      });
     }
 
     return new Response(JSON.stringify({
       error: false,
       // 回显实际查询的域名：用户核对数据时最容易搞混的就是"这条是谁的"
-      queriedDomain: domain,
+      queriedDomain: validDomain,
       data: whoisInfo,
       rawData: rawData,
       // 抽屉里也要知道这次到底有没有写进库，否则"已更新"的提示会骗人
       saved: sync.saved,
-      savedNote: syncNote(domain, sync),
-      problem: SYNC_PROBLEMS.has(sync.reason)
+      savedNote: isAdminSession ? syncNote(validDomain, sync) : `域名 ${validDomain} 已查询（只读模式）`,
+      problem: isAdminSession ? SYNC_PROBLEMS.has(sync.reason) : false
     }), {
       headers: { 'Content-Type': 'application/json' }
     });
@@ -1704,6 +1772,7 @@ export async function handleApiUpdate(request) {
 
 export async function handleRefreshAction(domain, force) {
   if (domain) {
+    domain = validateDomain(domain);
     console.log('刷新单个域名: ' + domain + ' (强制: ' + force + ')');
 
     // 刷新就是刷新，不顺手续期。
@@ -1755,6 +1824,7 @@ export async function handleRefreshAction(domain, force) {
 
 export async function handleClearCacheAction(domain) {
   if (domain) {
+    domain = validateDomain(domain);
     await appState.cacheManager.delete(domain);
     return {
       success: true,

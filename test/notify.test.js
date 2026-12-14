@@ -330,8 +330,10 @@ describe('通知：渠道配置校验', () => {
     assert.throws(() => normalizeChannelConfig('webhook', {}), /Webhook 地址/);
   });
 
-  it('地址格式不对拒绝', () => {
+  it('地址格式不对或指向内网拒绝', () => {
     assert.throws(() => normalizeChannelConfig('webhook', { url: 'ftp://x' }), /http\(s\)/);
+    assert.throws(() => normalizeChannelConfig('webhook', { url: 'http://127.0.0.1/hook' }), /内网|环回/);
+    assert.throws(() => normalizeChannelConfig('webhook', { url: 'http://169.254.169.254/latest' }), /内网|环回|元数据/);
   });
 
   it('通过后返回规范化对象', () => {
@@ -571,6 +573,25 @@ describe('通知：定时推送编排', () => {
   it('KV 未绑定时安全跳过', async () => {
     const result = await runDigest({ kv: null, domains: DOMAINS });
     assert.equal(result.skipped, true);
+  });
+
+  it('健康告警指纹持久化生效：同一批异常第二次运行跳过重复推送', async () => {
+    const kv = fakeKV();
+    await seed(kv);
+    const safeDomains = [{ name: 'ok.com', expirationDate: '2027-12-31' }];
+    const alerts = [
+      { name: 'bad.com', level: 'danger', dns: 'nxdomain', dnsLabel: '解析丢失', problems: [{ kind: 'dns', label: '解析丢失' }] }
+    ];
+
+    const first = await runDigest({ kv, domains: safeDomains, healthAlerts: alerts, nowMs: NOW, fetchImpl: okFetch() });
+    assert.equal(first.skipped, false);
+    assert.equal(first.sent, 1);
+
+    // 清掉内存缓存，模拟下一次 Cron 在全新 Isolate 里从 KV 读回 notify:state
+    __resetConfigCache();
+    const second = await runDigest({ kv, domains: safeDomains, healthAlerts: alerts, nowMs: NOW + 3600000, fetchImpl: okFetch() });
+    assert.equal(second.skipped, true);
+    assert.match(second.reason, /内容一致/);
   });
 });
 

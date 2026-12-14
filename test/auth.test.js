@@ -1,7 +1,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { appState } from '../src/app-state.js';
-import { secureCompare, createAuthToken, verifyAuthToken, createCookieHeader } from '../src/auth.js';
+import { secureCompare, createAuthToken, verifyAuthToken, createCookieHeader, getCookie, generateHMAC } from '../src/auth.js';
 import { verifyAdminPassword } from '../src/managers/settings-store.js';
 
 describe('secureCompare', () => {
@@ -132,5 +132,32 @@ describe('空密码部署的密钥兜底', () => {
     // 后面 createAuthToken 会抛异常变成 500，登录页就废了
     assert.equal(await verifyAdminPassword(''), false);
     assert.equal(await verifyAdminPassword('anything'), false);
+  });
+
+  it('共享 TOKEN_SECRET 时仍严格隔离角色且改密后旧会话立即失效', async () => {
+    appState.TOKEN_SECRET = 'shared-secret-value-123456';
+    appState.ADMIN_PASSWORD = 'admin-strong-password';
+    appState.ACCESS_PASSWORD = 'guest-password';
+    appState.ADMIN_PASSWORD_HASH = null;
+    appState.ACCESS_PASSWORD_HASH = null;
+
+    // 即使攻击者知道 TOKEN_SECRET 与访客密码，没有管理员密码也无法签出有效的 admin_token
+    const payloadB64 = fakePayload('admin');
+    const guestDerivedSig = await generateHMAC(payloadB64, 'dsmc-v2:admin:shared-secret-value-123456:guest-password');
+    assert.equal(await verifyAuthToken(`${payloadB64}.${guestDerivedSig}`, 'admin'), null);
+
+    // 合法签发的 admin_token 在管理员密码修改后立即失效
+    const validAdmin = await createAuthToken('admin', 3600);
+    assert.ok(await verifyAuthToken(validAdmin, 'admin'));
+    appState.ADMIN_PASSWORD = 'rotated-admin-password';
+    assert.equal(await verifyAuthToken(validAdmin, 'admin'), null);
+  });
+
+  it('getCookie 严格按边界匹配，不受后缀同名 Cookie 干扰', () => {
+    const req = new Request('https://example.com', {
+      headers: { Cookie: 'other_admin_token=wrong; admin_token=expected_val; access_token=' }
+    });
+    assert.equal(getCookie(req, 'admin_token'), 'expected_val');
+    assert.equal(getCookie(req, 'access_token'), null);
   });
 });

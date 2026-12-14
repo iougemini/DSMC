@@ -476,8 +476,9 @@ function themeButton() {
  */
 function themeBootScript() {
   return '<script>try{var t=localStorage.getItem("dsmc-market-theme")||localStorage.getItem("dsmc-theme")||"neo";' +
+    'var c=' + THEME_COLOR_JS + ';if(!c[t])t="neo";' +
     'document.documentElement.dataset.theme=t;' +
-    'var c=' + THEME_COLOR_JS + ',m=document.querySelector("meta[name=theme-color]");' +
+    'var m=document.querySelector("meta[name=theme-color]");' +
     'if(m&&c[t])m.setAttribute("content",c[t]);}catch(e){}</script>';
 }
 

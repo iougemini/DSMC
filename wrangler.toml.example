@@ -55,7 +55,7 @@ id = "请替换为您的KV命名空间ID"  # 替换为实际的KV命名空间ID
 # WHOIS 代理地址（可选，未配置时 WHOIS 查询返回 N/A）
 # WHOIS_PROXY = "https://your-whois-proxy.example.com"
 
-# 站点信息覆盖（「关于」页展示用）
+# 站点信息覆盖（「关于」页与页脚展示用，同时兼容 *_URL / *_ID 旧变量名）
 # PROJECT_NAME        = "DSMC"
 # PROJECT_GITHUB      = "https://github.com/your/repo"
 # PROJECT_COMMUNITY   = "https://your-community.example.com"

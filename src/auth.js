@@ -52,11 +52,25 @@ export async function generateHMAC(data, secret) {
 
 /**
  * 获取 token 签名密钥
- * 优先使用独立 TOKEN_SECRET, 未配置时回退到对应密码(向后兼容)
+ * 1. 优先使用独立 TOKEN_SECRET, 未配置时回退到对应密码(向后兼容)
+ * 2. 强制按角色域隔离(admin / access 互不通用), 并混入当前角色的密码指纹,
+ *    确保访客无法跨角色伪造管理员 token, 且修改密码后对应角色的旧会话立即失效
  */
 function getTokenSecret(type) {
-  return appState.TOKEN_SECRET ||
-    (type === 'admin' ? appState.ADMIN_PASSWORD : appState.ACCESS_PASSWORD);
+  const role = type === 'admin' ? 'admin' : 'access';
+  const base = appState.TOKEN_SECRET ||
+    (role === 'admin' ? appState.ADMIN_PASSWORD : appState.ACCESS_PASSWORD);
+  if (!base) return '';
+
+  const credMaterial = role === 'admin'
+    ? (appState.ADMIN_PASSWORD_HASH && appState.ADMIN_PASSWORD_HASH.hash
+        ? String(appState.ADMIN_PASSWORD_HASH.hash)
+        : String(appState.ADMIN_PASSWORD || ''))
+    : (appState.ACCESS_PASSWORD_HASH && appState.ACCESS_PASSWORD_HASH.hash
+        ? String(appState.ACCESS_PASSWORD_HASH.hash)
+        : String(appState.ACCESS_PASSWORD || ''));
+
+  return `dsmc-v2:${role}:${base}:${credMaterial}`;
 }
 
 /**
@@ -66,6 +80,11 @@ function getTokenSecret(type) {
  * @returns {Promise<string>} 签名的token
  */
 export async function createAuthToken(type, expiresIn = 86400) {
+  const secret = getTokenSecret(type);
+  if (!secret) {
+    throw new Error('未配置认证密钥，无法签发 Token');
+  }
+
   const payload = {
     type: type,
     iat: Math.floor(Date.now() / 1000),
@@ -75,7 +94,6 @@ export async function createAuthToken(type, expiresIn = 86400) {
   const payloadStr = JSON.stringify(payload);
   const payloadB64 = btoa(payloadStr);
 
-  const secret = getTokenSecret(type);
   const signature = await generateHMAC(payloadB64, secret);
 
   return `${payloadB64}.${signature}`;
@@ -101,6 +119,9 @@ export async function verifyAuthToken(token, type) {
 
   try {
     const secret = getTokenSecret(type);
+    if (!secret) {
+      return null;
+    }
     const expectedSignature = await generateHMAC(payloadB64, secret);
 
     if (!secureCompare(signature, expectedSignature)) {
@@ -137,10 +158,11 @@ export async function verifyAuthToken(token, type) {
  */
 export function getCookie(request, name) {
   const cookie = request.headers.get("Cookie");
-  if (!cookie) return null;
+  if (!cookie || !name) return null;
 
-  const match = cookie.match(new RegExp(`${name}=([^;]+)`));
-  return match ? match[1] : null;
+  const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
+  return match && match[1] ? match[1] : null;
 }
 
 /**

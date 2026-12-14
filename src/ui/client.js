@@ -151,6 +151,7 @@ export function clientScript() {
 
   /* ---------------- 主题 ---------------- */
   function setTheme(theme) {
+    if (theme !== 'light' && theme !== 'dark') theme = 'dark';
     document.documentElement.dataset.theme = theme;
     $$('[data-theme-set]').forEach(function (b) {
       var on = b.getAttribute('data-theme-set') === theme;
@@ -286,7 +287,7 @@ export function clientScript() {
       return '<div class="callout ok">' + ICO.check + '<div><b>' + esc(st.label) + '</b><br>长期有效，无需续费。</div></div>';
     }
     if (st.key === 'error') {
-      return '<div class="callout danger">' + ICO.alert + '<div><b>WHOIS 查询失败</b><br>' + esc(d.notes || '请点击下方「刷新 WHOIS」重试。') + '</div></div>';
+      return '<div class="callout danger">' + ICO.alert + '<div><b>WHOIS 查询失败</b><br>' + esc(d.whoisError || d.lookupError || '请点击下方「刷新 WHOIS」重试。') + '</div></div>';
     }
     if (st.days === null) {
       return '<div class="callout warn">' + ICO.alert + '<div><b>缺少到期信息</b><br>建议补充到期日期，否则无法参与续费提醒。</div></div>';
@@ -717,13 +718,17 @@ export function clientScript() {
       form.setAttribute('data-credential-id', id);
       m.querySelector('[data-field="mode"]').textContent = '编辑 ' + c.label;
       form.querySelector('[name="label"]').value = c.label || '';
-      form.querySelector('[name="key"]').value = c.keyMasked || '';
+      var keyInput = form.querySelector('[name="key"]');
+      keyInput.value = '';
+      keyInput.placeholder = '留空表示不修改（当前 ' + (c.keyMasked || '') + '）';
+      var keyReq = form.querySelector('[data-key-req]');
+      if (keyReq) keyReq.hidden = true;
       var secret = form.querySelector('[name="secret"]');
       secret.placeholder = '留空表示不修改（当前 ' + (c.secretMasked || '') + '）';
       var req = form.querySelector('[data-secret-req]');
       if (req) req.hidden = true;
       var hint = form.querySelector('[data-secret-hint]');
-      if (hint) hint.textContent = '留空保持原 Secret；填写则替换。';
+      if (hint) hint.textContent = '留空保持原 Key / Secret；填写则替换。';
     });
   }
 
@@ -1416,12 +1421,16 @@ export function clientScript() {
 
     if (type === 'dnshe') {
       var credId = form.getAttribute('data-credential-id');
+      var keyVal = form.querySelector('[name="key"]').value.trim();
+      var secretVal = form.querySelector('[name="secret"]').value.trim();
+      if (!credId && !keyVal) { fail(new Error('请填写 API Key')); return; }
+      if (!credId && !secretVal) { fail(new Error('请填写 API Secret')); return; }
       postJSON('/api/dnshe', {
         action: credId ? 'update' : 'add',
         id: credId || undefined,
         label: form.querySelector('[name="label"]').value.trim(),
-        key: form.querySelector('[name="key"]').value.trim(),
-        secret: form.querySelector('[name="secret"]').value.trim()
+        key: keyVal,
+        secret: secretVal
       }).then(function (data) {
         var msg = data.message || '已保存';
         // 服务端会顺手清掉这些域名的旧缓存，告诉用户一声，免得以为没生效
@@ -1545,8 +1554,8 @@ export function clientScript() {
       var params = new URLSearchParams(location.search);
       var forced = params.get('theme');
       var saved = localStorage.getItem('dsmc-theme') || localStorage.getItem('dk-theme');
-      if (forced) setTheme(forced);
-      else if (saved) setTheme(saved);
+      if (forced === 'light' || forced === 'dark') setTheme(forced);
+      else if (saved === 'light' || saved === 'dark') setTheme(saved);
       else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) setTheme('light');
     } catch (e) {}
 

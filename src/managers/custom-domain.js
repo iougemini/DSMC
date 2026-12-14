@@ -4,28 +4,39 @@ import { appState } from '../app-state.js';
 import { logger } from '../logger.js';
 
 export class CustomDomainManager {
-  constructor() {
+  constructor(kvNamespace = null) {
+    this.kv = kvNamespace;
     this.domains = new Map();
+    this.loaded = false;
+  }
+
+  _resolveKV() {
+    return this.kv || (appState.env && appState.env.DOMAIN_INFO) || null;
   }
 
   async loadFromKV() {
-    if (!appState.env || !appState.env.DOMAIN_INFO) {
+    const kv = this._resolveKV();
+    if (!kv) {
       logger.error('DOMAIN_INFO KV命名空间未初始化');
       return;
     }
     try {
-      const data = await appState.env.DOMAIN_INFO.get('custom_domains');
+      const data = await kv.get('custom_domains');
       if (data) {
         const parsed = JSON.parse(data);
         this.domains = new Map(parsed.domains || []);
+      } else {
+        this.domains = new Map();
       }
+      this.loaded = true;
     } catch (error) {
       logger.error('加载自定义域名失败', { error: error.message });
     }
   }
 
   async saveToKV() {
-    if (!appState.env || !appState.env.DOMAIN_INFO) {
+    const kv = this._resolveKV();
+    if (!kv) {
       logger.error('DOMAIN_INFO KV命名空间未初始化');
       return;
     }
@@ -33,13 +44,18 @@ export class CustomDomainManager {
       domains: Array.from(this.domains.entries()),
       lastUpdated: Date.now()
     };
-    await appState.env.DOMAIN_INFO.put('custom_domains', JSON.stringify(customDomainsData));
+    await kv.put('custom_domains', JSON.stringify(customDomainsData));
   }
 
   async addDomain(domain, info = {}) {
     // 验证域名格式
     if (!domain || !this.isValidDomain(domain)) {
       throw new Error('域名格式无效');
+    }
+
+    // 写前确保从 KV 载入最新快照，防止并发请求下用空内存覆盖已有记录
+    if (!this.loaded && this._resolveKV()) {
+      await this.loadFromKV();
     }
 
     // 检查是否已存在
@@ -72,6 +88,9 @@ export class CustomDomainManager {
   }
 
   async removeDomain(domain) {
+    if (!this.loaded && this._resolveKV()) {
+      await this.loadFromKV();
+    }
     if (!this.domains.has(domain)) {
       throw new Error('域名不存在');
     }
@@ -82,6 +101,9 @@ export class CustomDomainManager {
   }
 
   async updateDomain(domain, info) {
+    if (!this.loaded && this._resolveKV()) {
+      await this.loadFromKV();
+    }
     if (!this.domains.has(domain)) {
       throw new Error('域名不存在');
     }

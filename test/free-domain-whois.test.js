@@ -492,10 +492,22 @@ describe('normalizeSuffixPayload（白名单写入校验）', () => {
     assert.throws(() => normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'ftp', endpoint: 'x' }), /查询方式/);
   });
 
-  it('WHOIS/TCP 端点必须是 host 或 host:port', () => {
+  it('WHOIS/TCP 端点必须是公网 host 或 host:port，且禁止危险特权端口', () => {
     assert.throws(
       () => normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'whois', endpoint: 'https://x/y' }),
       /WHOIS\/TCP 端点/
+    );
+    assert.throws(
+      () => normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'whois', endpoint: '127.0.0.1:43' }),
+      /内网|无效/
+    );
+    assert.throws(
+      () => normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'whois', endpoint: 'whois.pp.ua:22' }),
+      /43 端口|非特权端口/
+    );
+    assert.throws(
+      () => normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'rdap', endpoint: 'http://192.168.1.1/{domain}' }),
+      /内网|环回/
     );
     const ok = normalizeSuffixPayload({ suffix: 'a.dev', lookupType: 'whois', endpoint: 'whois.pp.ua:43' });
     assert.deepEqual(ok.lookup, { type: 'whois', endpoint: 'whois.pp.ua:43' });

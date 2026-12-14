@@ -14,6 +14,7 @@ import { readConfig, writeConfig } from './kv-config.js';
 import { appState } from '../app-state.js';
 import { CONFIG } from '../config.js';
 import { secureCompare } from '../auth.js';
+import { validateExternalHttpUrl } from '../validators.js';
 
 export const SETTINGS_KEY = 'config:settings';
 
@@ -172,8 +173,8 @@ export function normalizeSettingsPatch(data) {
 
   if (raw.whoisProxy !== undefined) {
     const value = String(raw.whoisProxy || '').trim();
-    if (value && !/^https?:\/\/[^\s]+$/i.test(value)) {
-      throw new Error('WHOIS 代理必须是 http(s) 开头的完整地址');
+    if (value) {
+      validateExternalHttpUrl(value, 'whoisProxy');
     }
     patch.whoisProxy = value.replace(/\/+$/, '');
   }

@@ -28,20 +28,23 @@ export function safeJson(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function parseYmd(value) {
+function parseYmdUtc(value) {
   if (typeof value !== 'string') return null;
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return isNaN(d.getTime()) ? null : d;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const ms = Date.UTC(y, mo - 1, d);
+  return isNaN(ms) ? null : ms;
 }
 
-export function daysLeft(expirationDate) {
-  const target = parseYmd(expirationDate);
-  if (!target) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((target.getTime() - today.getTime()) / DAY);
+export function daysLeft(expirationDate, offsetHours = 8) {
+  const target = parseYmdUtc(expirationDate);
+  if (target === null) return null;
+  const off = Number.isFinite(Number(offsetHours)) ? Number(offsetHours) : 8;
+  const shifted = new Date(Date.now() + off * 3600000);
+  const today = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
+  return Math.round((target - today) / DAY);
 }
 
 export function fmtDate(value) {
@@ -52,7 +55,7 @@ export function fmtDate(value) {
   return m ? m[1] : String(value);
 }
 
-export function statusOf(d) {
+export function statusOf(d, offsetHours = 8) {
   // 「无接口」比「查询异常」更具体，但只在没有可用到期日时才当主状态 ——
   // 已经手工填过到期日的域名，不该因为查不到而被一条"无接口"盖掉临期提醒。
   // 两者都会带 whoisError（代理没配时就是一句 "WHOIS proxy not configured"），
@@ -65,7 +68,7 @@ export function statusOf(d) {
   // 结论由 managers/health-store.js 算好放在 d.registryAlert，这里只负责映射成徽标
   if (d.registryAlert) {
     const suspended = Boolean(d.registryAlert.suspended);
-    const days = d.expirationDate ? daysLeft(d.expirationDate) : null;
+    const days = d.expirationDate ? daysLeft(d.expirationDate, offsetHours) : null;
     return {
       key: suspended ? 'suspended' : 'redemption',
       label: suspended ? '已暂停' : (d.registryAlert.labels[0] || '注册局异常'),
@@ -83,7 +86,7 @@ export function statusOf(d) {
       label: '解析丢失',
       tone: 'danger',
       group: 'suspended',
-      days: d.expirationDate ? daysLeft(d.expirationDate) : null
+      days: d.expirationDate ? daysLeft(d.expirationDate, offsetHours) : null
     };
   }
   // 注册局/平台明确回「没有这条记录」。自有域名出现这个，说明它已经不在注册局了，
@@ -121,14 +124,17 @@ export function statusOf(d) {
     return { key: 'unknown', label: '未知', tone: 'neutral', group: 'pending', days: null };
   }
 
-  const days = daysLeft(d.expirationDate);
+  const days = daysLeft(d.expirationDate, offsetHours);
   if (days === null) return { key: 'unknown', label: '未知', tone: 'neutral', group: 'pending', days: null };
   if (days < 0) return { key: 'expired', label: '已过期', tone: 'danger', group: 'expired', days };
   if (days <= 30) return { key: 'expiring', label: '临期', tone: 'warn', group: 'expiring', days };
   return { key: 'ok', label: '正常', tone: 'ok', group: 'ok', days };
 }
 
-export function normalizeDomains(list) {
+export function normalizeDomains(list, options = {}) {
+  const offsetHours = Number.isFinite(Number(options && options.timezoneOffset))
+    ? Number(options.timezoneOffset)
+    : 8;
   return (list || []).map(raw => {
     const isCustom = Boolean(raw.isCustomDomain);
 
@@ -182,7 +188,7 @@ export function normalizeDomains(list) {
       registryAlert,
       dnsLost
     };
-    d.status = statusOf(d);
+    d.status = statusOf(d, offsetHours);
     return d;
   }).sort((a, b) => {
     // 注册局异常排最前：这类域名站点已经不可用，比"3 天后到期"更该先处理

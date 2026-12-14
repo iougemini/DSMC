@@ -11,7 +11,10 @@ import { channelMetas } from '../services/notify.js';
 
 export function generateHTML(domains, isAdmin, extras = {}) {
   try {
-    const list = normalizeDomains(domains);
+    const tzOffset = appState.notifyConfig && appState.notifyConfig.rules && Number.isFinite(Number(appState.notifyConfig.rules.timezoneOffset))
+      ? Number(appState.notifyConfig.rules.timezoneOffset)
+      : 8;
+    const list = normalizeDomains(domains, { timezoneOffset: tzOffset });
     const stats = buildStats(list);
     // 免费域名白名单由「免费域名」页面直接维护，这里读的是已合并三层配置的结果
     const manager = appState.freeDomainManager;

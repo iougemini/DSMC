@@ -92,8 +92,8 @@ export function formsHtml() {
     <div class="m-head"><h3 data-field="mode">添加 DNSHE 凭证</h3>${closeBtn()}</div>
     <div class="m-body">
       <label class="frow"><span>名称（可选）</span><input class="input" name="label" placeholder="例如：DNSHE 主账户" autocomplete="off"></label>
-      <label class="frow"><span>API Key <em class="req">*</em></span>
-        <input class="input" name="key" placeholder="cfsd_xxxxxxxxxx" autocomplete="off" required></label>
+      <label class="frow"><span>API Key <em class="req" data-key-req>*</em></span>
+        <input class="input" name="key" placeholder="cfsd_xxxxxxxxxx" autocomplete="off"></label>
       <label class="frow"><span>API Secret <em class="req" data-secret-req>*</em></span>
         <input class="input" name="secret" type="password" placeholder="创建密钥时给出的 Secret" autocomplete="new-password">
         <span class="hint" data-secret-hint>在 DNSHE 客户区 → 我的域名管理 → API 管理 里创建。</span></label>

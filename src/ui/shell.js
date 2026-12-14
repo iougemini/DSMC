@@ -35,7 +35,7 @@ export function renderPage(model) {
     '<meta name="description" content="' + esc(project.DESCRIPTION) + '">\n' +
     '<title>' + (isAdmin ? '管理后台' : '域名监控') + ' · ' + esc(title) + '</title>\n' +
     FAVICON_LINK + THEME_COLOR_META +
-    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>\n' +
+    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>\n' +
     '<style>' + CSS + FOOTER_CSS + '</style>\n</head>\n<body>\n';
 
   const rail = '<div class="app">' +
@@ -131,24 +131,25 @@ export function renderPage(model) {
       disabled: Boolean(e.disabled),
       lookup: e.lookup || null
     })),
-    // 管理页数据：账户 / DNSHE 凭证 / 设置 / 通知渠道
-    // 访客不下发 accounts：页面已经没有账户视图了，数据还塞在 HTML 里等于白删
+    // 管理页数据：账户 / DNSHE 凭证 / 设置 / 通知渠道 —— 一律仅向管理员下发，
+    // 访客页面没有这些视图，下发只会泄露内部 Webhook 域名、邮箱、自建代理与掩码凭证
     accounts: isAdmin ? (model.accounts || []) : [],
-    // 米表配置只给管理页：访客不需要它，公开页的渲染也不走这条数据
     market: isAdmin ? (model.market || null) : null,
-    accountSource: model.accountSource || 'none',
-    dnshe: model.dnsheCredentials || [],
-    dnsheEnv: model.dnsheEnv || { hasKey: false, hasSecret: false },
-    settings: model.settings || {},
-    notify: model.notify || { enabled: false, rules: {}, channels: [] },
-    notifyState: model.notifyState || null,
-    notifyTypes: model.notifyTypes || [],
+    accountSource: isAdmin ? (model.accountSource || 'none') : 'none',
+    dnshe: isAdmin ? (model.dnsheCredentials || []) : [],
+    dnsheEnv: isAdmin ? (model.dnsheEnv || { hasKey: false, hasSecret: false }) : { hasKey: false, hasSecret: false },
+    settings: isAdmin ? (model.settings || {}) : {},
+    notify: isAdmin ? (model.notify || { enabled: false, rules: {}, channels: [] }) : { enabled: false, rules: {}, channels: [] },
+    notifyState: isAdmin ? (model.notifyState || null) : null,
+    notifyTypes: isAdmin ? (model.notifyTypes || []) : [],
     domains: domains.map(d => ({
       name: d.name, account: d.account, registrar: d.registrar,
       registrationDate: d.registrationDate, expirationDate: d.expirationDate,
-      nameServers: d.nameServers, notes: d.notes, plan: d.plan,
+      // 备注可能包含底价、预算或客户隐私，仅管理员可见
+      nameServers: d.nameServers, notes: isAdmin ? d.notes : '', plan: d.plan,
       isCustom: d.isCustom, isFree: d.isFree, isPermanent: d.isPermanent, manuallyEdited: d.manuallyEdited,
       dataSource: d.dataSource || null, lookupError: d.lookupError || null,
+      whoisError: d.whoisError || null,
       lookupStatus: d.lookupStatus || null,
       // 查询结论类别：抽屉要据此把「无接口」和「查询异常」的说明分开写，
       // 只带 status.label 的话文案只能取通用值

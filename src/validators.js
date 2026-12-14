@@ -90,3 +90,106 @@ export function validateAction(action, allowedActions) {
 
   return action;
 }
+
+/**
+ * 判断主机名是否为环回、私网、链路本地或云元数据地址（防 SSRF）
+ */
+export function isPrivateOrLocalHost(hostname) {
+  const raw = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!raw) return true;
+
+  if (
+    raw === 'localhost' ||
+    raw.endsWith('.localhost') ||
+    raw.endsWith('.internal') ||
+    raw === '0.0.0.0' ||
+    raw === '::' ||
+    raw === '::1'
+  ) {
+    return true;
+  }
+
+  // IPv6 环回 / 唯一本地 (fc00::/7) / 链路本地 (fe80::/10) / IPv4 映射地址
+  if (raw.includes(':')) {
+    if (/^(fe[89ab][0-9a-f]:|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:)/i.test(raw)) return true;
+    const mapped = raw.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+    if (mapped) return isPrivateOrLocalHost(mapped[1]);
+    return false;
+  }
+
+  // 纯数字或十六进制/八进制 IP 变形一律拦截（合法公网域名 TLD 不会是纯数字）
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(raw)) return true;
+
+  const ipv4 = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const parts = ipv4.slice(1).map(Number);
+    if (parts.some(n => n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+
+  return false;
+}
+
+/**
+ * 校验外部 HTTP(S) 地址：协议合法、不含账密、不指向内网或环回地址
+ */
+export function validateExternalHttpUrl(rawUrl, field = 'url') {
+  const text = String(rawUrl || '').trim();
+  if (!/^https?:\/\/[^\s]+$/i.test(text)) {
+    throw new ValidationError('HTTP 端点必须是 http(s):// 开头的完整地址', field);
+  }
+
+  // 若包含 {domain} 占位符，先替换成合法示例域名做 URL 结构校验
+  const sample = text.replace(/\{domain\}/g, 'example.com');
+  let parsed;
+  try {
+    parsed = new URL(sample);
+  } catch {
+    throw new ValidationError('HTTP 端点必须是 http(s):// 开头的完整地址', field);
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ValidationError('HTTP 端点必须是 http(s):// 开头的完整地址', field);
+  }
+  if (parsed.username || parsed.password) {
+    throw new ValidationError('URL 中不允许包含用户名或密码', field);
+  }
+  if (isPrivateOrLocalHost(parsed.hostname)) {
+    throw new ValidationError('不允许使用内网、环回或元数据地址', field);
+  }
+
+  return text;
+}
+
+/**
+ * 校验 WHOIS/TCP 端点：host 或 host:port，禁止私网主机与危险特权端口
+ */
+export function validateWhoisTcpEndpoint(endpoint, field = 'endpoint') {
+  const text = String(endpoint || '').trim();
+  const m = text.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/i);
+  if (!m) {
+    throw new ValidationError('WHOIS/TCP 端点格式应为 host 或 host:port', field);
+  }
+
+  const host = m[1].toLowerCase();
+  if (isPrivateOrLocalHost(host) || /\.\./.test(host) || host.startsWith('-') || host.endsWith('-')) {
+    throw new ValidationError('WHOIS/TCP 端点主机名无效或不允许指向内网地址', field);
+  }
+
+  if (m[2] !== undefined) {
+    const port = Number(m[2]);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new ValidationError('WHOIS/TCP 端口必须在 1–65535 之间', field);
+    }
+    if (port !== 43 && port < 1024) {
+      throw new ValidationError('WHOIS/TCP 仅允许标准 43 端口或 1024 以上非特权端口', field);
+    }
+  }
+
+  return text;
+}

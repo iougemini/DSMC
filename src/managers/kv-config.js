@@ -117,6 +117,14 @@ export function makeId(prefix = '') {
   return prefix ? prefix + '_' + hex : hex;
 }
 
+/** 生成高熵密码学随机密钥（默认 32 字节 = 256-bit），用于 Token 签名等安全场景 */
+export function makeSecret(byteLength = 32, prefix = '') {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  return prefix ? prefix + '_' + hex : hex;
+}
+
 /**
  * 掩码：只露出首尾，避免把完整密钥回传到前端。
  *

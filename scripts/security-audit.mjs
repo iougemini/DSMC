@@ -29,12 +29,17 @@ const CF_TOKEN = 'audit-cf-token-7d3e91';
 const DNSHE_KEY = 'audit-dnshe-key-2a8f';
 const ACCOUNT_NAME = '审计账户甲';
 const INTERNAL_NOTE = '内部备注不该出现在公开页';
+const DOMAIN_SECRET_NOTE = '底价五万仅管理员可见';
+const PRIVATE_PROXY_URL = 'https://whois-internal.corp.example.com';
+const PRIVATE_ALERT_EMAIL = 'secops-internal@corp.example.com';
 
 const INITIAL = {
   'config:accounts': JSON.stringify([
     { label: ACCOUNT_NAME, username: 'audit-user', token: CF_TOKEN, note: INTERNAL_NOTE, enabled: true }
   ]),
-  'config:settings': JSON.stringify({}),
+  'config:settings': JSON.stringify({
+    whoisProxy: PRIVATE_PROXY_URL
+  }),
   'config:market': JSON.stringify({
     enabled: true,
     title: '审计米表',
@@ -46,9 +51,31 @@ const INITIAL = {
       { name: 'demo.net', priceType: 'inquire', price: 0, category: '工具', description: '演示2' }
     ]
   }),
-  'config:dnshe': JSON.stringify({ credentials: [{ key: DNSHE_KEY, secret: 'audit-secret', enabled: true }] }),
-  'config:notify': JSON.stringify({}),
-  'config:free-domains': JSON.stringify({})
+  'config:dnshe': JSON.stringify([
+    { id: 'dnshe_audit', label: '审计DNSHE', key: DNSHE_KEY, secret: 'audit-secret-1234', enabled: true }
+  ]),
+  'config:notify': JSON.stringify({
+    enabled: true,
+    rules: { daysBefore: 30, includeExpired: true, timezoneOffset: 8 },
+    channels: [
+      { id: 'ch_audit', type: 'email', label: '告警邮箱', enabled: true, config: { apiKey: 're_audit_secret_123456', from: 'alert@corp.example.com', to: PRIVATE_ALERT_EMAIL } }
+    ]
+  }),
+  'config:free-domains': JSON.stringify([]),
+  'custom_domains': JSON.stringify({
+    domains: [
+      ['locked-audit.us.kg', {
+        registrar: 'LockedRegistrar',
+        registrationDate: '2024-01-01',
+        expirationDate: '2030-12-31',
+        notes: DOMAIN_SECRET_NOTE,
+        autoUpdateWhois: false,
+        lookupStatus: 'manual',
+        isCustomDomain: true
+      }]
+    ],
+    lastUpdated: Date.now()
+  })
 };
 
 const kv = fakeKV(INITIAL);
@@ -264,16 +291,23 @@ check('访客页面不含任何凭证与内部字段', async () => {
   }
 });
 
-check('访客页面不下发账户数据', async () => {
+check('访客页面不下发账户与后台管理数据', async () => {
   const res = await req('/', { cookie: ACCESS_COOKIE });
   const html = await res.text();
-  // shell.js 把数据序列化进 <script id="dsmc-data">，访客那份里 accounts 必须是空的
+  // shell.js 把数据序列化进 <script id="dsmc-data">，访客那份里管理配置与内部备注必须全部清空
   const m = html.match(/<script[^>]*id="dsmc-data"[^>]*>([\s\S]*?)<\/script>/);
   assert(m, '没找到数据块，测试本身失效了');
   const data = JSON.parse(m[1]);
   assert(Array.isArray(data.accounts) && data.accounts.length === 0,
     '访客的数据块里仍然带着账户，实际 ' + JSON.stringify(data.accounts).slice(0, 80));
   assert(!data.market, '访客不该拿到米表配置');
+  assert(Array.isArray(data.dnshe) && data.dnshe.length === 0, '访客不该拿到 DNSHE 凭证列表');
+  assert(Object.keys(data.settings || {}).length === 0, '访客不该拿到系统设置');
+  assert(Array.isArray(data.notify.channels) && data.notify.channels.length === 0, '访客不该拿到通知渠道');
+  assert(data.notifyState === null, '访客不该拿到通知运行状态');
+  for (const leak of [DOMAIN_SECRET_NOTE, PRIVATE_PROXY_URL, PRIVATE_ALERT_EMAIL, '审计DNSHE']) {
+    assert(!html.includes(leak), `访客页面泄漏了后台数据：${leak}`);
+  }
 });
 
 check('公开米表页不含任何凭证与内部字段', async () => {
@@ -448,6 +482,74 @@ check('没配置密码时，伪造 access_token 进不去', async () => {
     const res = await req('/', { cookie: 'access_token=' + forged, useEnv: envNoPw });
     assert([302, 303, 307].includes(res.status), `伪造 token 被当成了登录态：${forged}`);
   }
+});
+
+// ══════════════════════════════════════════════════════════
+// 八、回归防护：Cookie 边界、访客只读锁、登录限流、SSRF 与安全头
+// ══════════════════════════════════════════════════════════
+check('同名后缀脏 Cookie（foo_admin_token）不会遮蔽真实 admin_token', async () => {
+  const res = await req('/api/accounts', {
+    cookie: 'foo_admin_token=forged.bad; ' + ADMIN_COOKIE
+  });
+  assert(res.status === 200, `后缀同名 Cookie 破坏了管理员会话，实际 ${res.status}`);
+});
+
+check('访客调用 /whois 不会改写管理员手动锁定的自定义域名', async () => {
+  const res = await req('/whois/locked-audit.us.kg', { cookie: ACCESS_COOKIE });
+  assert(res.status === 200, `访客查询失败，实际 ${res.status}`);
+  const body = await res.json();
+  assert(body.saved === false, '访客只读查询竟然写回了 KV');
+
+  const stored = JSON.parse(await kv.get('custom_domains'));
+  const map = new Map(stored.domains);
+  const record = map.get('locked-audit.us.kg');
+  assert(record.registrar === 'LockedRegistrar', '管理员锁定的注册商被访客篡改');
+  assert(record.expirationDate === '2030-12-31', '管理员锁定的到期日被访客篡改');
+});
+
+check('连续 GET 刷新 /admin-login 不会耗尽登录尝试配额', async () => {
+  const headers = { 'CF-Connecting-IP': '198.51.100.77' };
+  for (let i = 0; i < 6; i++) {
+    const page = await req('/admin-login', { headers });
+    assert(page.status === 200, `第 ${i + 1} 次打开登录页被误限流：${page.status}`);
+  }
+});
+
+check('页面响应携带 CSP、X-Frame-Options 与 nosniff 安全头', async () => {
+  for (const [path, cookie] of [['/market', undefined], ['/login', undefined], ['/admin', ADMIN_COOKIE]]) {
+    const res = await req(path, { cookie });
+    assert(res.headers.get('x-frame-options') === 'DENY', `${path} 缺少 X-Frame-Options: DENY`);
+    assert(res.headers.get('x-content-type-options') === 'nosniff', `${path} 缺少 X-Content-Type-Options: nosniff`);
+    assert(/frame-ancestors 'none'/.test(res.headers.get('content-security-policy') || ''), `${path} 缺少 CSP frame-ancestors`);
+  }
+});
+
+check('管理员接口拦截指向环回/内网 IP 的 SSRF 端点', async () => {
+  for (const badUrl of ['http://127.0.0.1:8080/{domain}', 'http://169.254.169.254/latest/{domain}', 'http://localhost/{domain}']) {
+    const res = await req('/api/free-domains', {
+      method: 'POST',
+      cookie: ADMIN_COOKIE,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', suffix: 'ssrf.test', lookupType: 'rdap', endpoint: badUrl })
+    });
+    assert(res.status === 400, `内网/环回端点未被拦截：${badUrl}（状态 ${res.status}）`);
+  }
+});
+
+check('设置页改密码时自动生成 256-bit 高熵 tokenSecret', async () => {
+  const isolatedKv = fakeKV({ 'config:settings': JSON.stringify({}) });
+  const isolatedEnv = { DOMAIN_INFO: isolatedKv, ADMIN_PASSWORD: ADMIN_PW, ACCESS_PASSWORD: ACCESS_PW };
+  const adm = await login('/admin-login', ADMIN_PW, isolatedEnv);
+  const res = await req('/api/settings', {
+    method: 'POST',
+    cookie: adm.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save', settings: { accessPassword: 'new-access-pass-123' } }),
+    useEnv: isolatedEnv
+  });
+  assert(res.status === 200, `保存密码失败：${res.status}`);
+  const saved = JSON.parse(await isolatedKv.get('config:settings'));
+  assert(/^ts_[0-9a-f]{64}$/.test(saved.tokenSecret), `生成的 tokenSecret 熵不足：${saved.tokenSecret}`);
 });
 
 // ══════════════════════════════════════════════════════════

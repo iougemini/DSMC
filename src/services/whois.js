@@ -254,7 +254,7 @@ export class WhoisService {
       try {
         console.log('第' + attempt + '次尝试: ' + domain);
 
-        const response = await fetch(`${this.proxyUrl}/api/lookup?query=${domain}`, {
+        const response = await fetch(`${this.proxyUrl}/api/lookup?query=${encodeURIComponent(domain)}`, {
           method: 'GET',
           headers: {
             'Accept': 'application/json',

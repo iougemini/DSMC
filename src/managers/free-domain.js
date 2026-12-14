@@ -359,6 +359,10 @@ export const DEFAULT_SUFFIXES = [
   // 「自动续期」。实测 2026-11 注册的域名到期日是 +1 年（如 wz.wz.org：
   // 2026-11-08 → 2027-11-08），所以这些域名**是会过期的**，不是永久域名，
   // renew 绝不能写 permanent，否则到期告警会永远沉默。
+  //
+  // 关于「免费」：doma.in 的定价页写 $5/年，但那是标价 —— 它挂在烧饼论坛下，
+  // 实际用论坛币兑换 voucher 充值余额，对社区用户就是零成本。所以 category 记
+  // free（免费注册但会到期），而不是 public（公益/永久）。别看到定价页就去改。
   ...CCTLD_SUFFIXES.map(suffix => ({
     suffix,
     category: 'free',
@@ -366,7 +370,7 @@ export const DEFAULT_SUFFIXES = [
     renew: 'auto',
     parentRegistered: null,
     provider: 'Doma.in',
-    note: '免费域名（Doma.in 注册局）',
+    note: '免费域名（烧饼论坛 Doma.in，论坛币兑换）',
     lookup: { type: 'rdap', endpoint: LOOKUP_ENDPOINTS.cctld }
   })),
 

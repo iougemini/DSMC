@@ -308,7 +308,7 @@ export function domainsView(model) {
         : '<div class="empty"><span class="ico">' + icon('inbox', 20) + '</span><b>暂无域名数据</b><p>请检查 API 配置或稍后重试。</p></div>') +
     '</div>' +
   '</div>' +
-  (candidates.length
+  (isAdmin && candidates.length
     ? '<div class="callout info" style="margin-top:14px;align-items:flex-start">' + icon('alert', 16) +
         '<div style="flex:1;min-width:0"><b>发现 ' + candidates.length + ' 个可能是免费二级域名</b><br>' +
         '这些域名的 WHOIS 查不到注册商。加入白名单后不再重复查询，改为按注册表规则处理。' +
@@ -849,7 +849,7 @@ export function freeDomainsView(model) {
       '</tbody></table></div></div>'
     : '') +
 
-  (candidates.length
+  (isAdmin && candidates.length
     ? '<div class="callout info" style="margin-top:14px;align-items:flex-start">' + icon('alert', 16) +
         '<div style="flex:1;min-width:0"><b>发现 ' + candidates.length + ' 个可能是免费二级域名</b><br>' +
         'WHOIS 查不到注册商，通常是免费二级域名。加入白名单可以避免每次都发起无效查询。' +

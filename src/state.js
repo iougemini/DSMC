@@ -4,13 +4,14 @@ import { appState } from './app-state.js';
 import {
   CONFIG,
   PROJECT,
+  DEFAULT_PROJECT,
   CF_API_KEYS_FALLBACK,
   USERNAMES_FALLBACK,
   ACCESS_PASSWORD_FALLBACK,
   ADMIN_PASSWORD_FALLBACK,
   validateConfig
 } from './config.js';
-import { logger } from './logger.js';
+import { logger, getAuditLogger } from './logger.js';
 import { ApiKeyManager } from './managers/api-key.js';
 import { CacheManager } from './managers/cache.js';
 import { FreeDomainManager } from './managers/free-domain.js';
@@ -107,10 +108,21 @@ export async function initConfig(env) {
     appState.ADMIN_PASSWORD = ADMIN_PASSWORD_FALLBACK;
   }
 
-  // 项目身份可覆盖，方便 fork 后换成自己的仓库与社群
-  if (env && env.PROJECT_GITHUB_URL) PROJECT.GITHUB = String(env.PROJECT_GITHUB_URL).trim();
-  if (env && env.PROJECT_COMMUNITY_URL) PROJECT.COMMUNITY = String(env.PROJECT_COMMUNITY_URL).trim();
-  if (env && env.PROJECT_WECHAT_ID) PROJECT.WECHAT = String(env.PROJECT_WECHAT_ID).trim();
+  // 项目身份可覆盖，每次先恢复默认值防止同 Isolate 跨环境污染；
+  // 同时兼容 wrangler.toml.example 里的简写变量名与旧版带后缀变量名
+  Object.assign(PROJECT, DEFAULT_PROJECT);
+  const envName = env && env.PROJECT_NAME;
+  const envGithub = env && (env.PROJECT_GITHUB_URL || env.PROJECT_GITHUB);
+  const envCommunity = env && (env.PROJECT_COMMUNITY_URL || env.PROJECT_COMMUNITY);
+  const envWechat = env && (env.PROJECT_WECHAT_ID || env.PROJECT_WECHAT);
+  if (envName) PROJECT.NAME = String(envName).trim();
+  if (envGithub && /^https?:\/\/[^\s]+$/i.test(String(envGithub).trim())) {
+    PROJECT.GITHUB = String(envGithub).trim();
+  }
+  if (envCommunity && /^https?:\/\/[^\s]+$/i.test(String(envCommunity).trim())) {
+    PROJECT.COMMUNITY = String(envCommunity).trim();
+  }
+  if (envWechat) PROJECT.WECHAT = String(envWechat).trim();
 
   // 配置验证
   const configErrors = validateConfig();
@@ -160,18 +172,19 @@ export async function initManagers() {
 
   // 免费域名白名单：内置表 < 环境变量 FREE_DOMAIN_SUFFIXES < KV config:free-domains
   // KV 层可以在「免费域名」页面直接改，60 秒内生效，不需要重新部署
-  const kvEntries = await loadFreeDomainEntries(appState.env ? appState.env.DOMAIN_INFO : null);
+  const kvEntries = await loadFreeDomainEntries(kv);
   appState.freeDomainManager = new FreeDomainManager({
     overrides: appState.env ? appState.env.FREE_DOMAIN_SUFFIXES : undefined,
     kvEntries
   });
-  appState.customDomainManager = new CustomDomainManager();
+  appState.customDomainManager = new CustomDomainManager(kv);
 
-  // 重置依赖上述管理器的服务单例
+  // 按当前 KV 绑定直接替换服务实例，避免先置 null 给同 isolate 并发请求留出空窗期
   appState.whoisService = null;
-  appState.cloudflareFetcher = null;
+  appState.cloudflareFetcher = new CloudflareFetcher(appState.apiKeyManager, kv);
   appState.rateLimiter = null;
   appState.auditLogger = null;
+  getWhoisService();
 }
 
 export async function cleanupKV() {
@@ -183,29 +196,38 @@ export async function cleanupKV() {
   }
 
   try {
-    const list = await appState.env.DOMAIN_INFO.list({ prefix: 'whois_' });
     let cleanedCount = 0;
+    let cursor = undefined;
 
-    for (const key of list.keys) {
-      const value = await appState.env.DOMAIN_INFO.get(key.name);
-      if (value) {
-        try {
-          const parsed = JSON.parse(value);
-          const { data } = parsed;
+    do {
+      const list = await appState.env.DOMAIN_INFO.list({ prefix: 'whois_', cursor });
+      for (const key of list.keys) {
+        const value = await appState.env.DOMAIN_INFO.get(key.name);
+        if (value) {
+          try {
+            const parsed = JSON.parse(value);
+            const { data } = parsed;
 
-          // 清理有错误的缓存数据
-          if (data && data.whoisError && data.whoisError.includes('网络连接错误')) {
+            // 清理有错误的缓存数据
+            if (data && data.whoisError && data.whoisError.includes('网络连接错误')) {
+              await appState.env.DOMAIN_INFO.delete(key.name);
+              cleanedCount++;
+              logger.info('清理错误缓存', { key: key.name });
+            }
+          } catch (error) {
+            // 清理损坏的缓存数据
             await appState.env.DOMAIN_INFO.delete(key.name);
             cleanedCount++;
-            logger.info('清理错误缓存', { key: key.name });
+            logger.info('清理损坏缓存', { key: key.name });
           }
-        } catch (error) {
-          // 清理损坏的缓存数据
-          await appState.env.DOMAIN_INFO.delete(key.name);
-          cleanedCount++;
-          logger.info('清理损坏缓存', { key: key.name });
         }
       }
+      cursor = list.list_complete === false ? list.cursor : undefined;
+    } while (cursor);
+
+    const audit = getAuditLogger(appState.env);
+    if (audit) {
+      await audit.clearOldLogs(30);
     }
 
     if (cleanedCount > 0) {
@@ -298,9 +320,15 @@ export async function fetchDomainInfo(domains, options = {}) {
 
   logger.info('开始处理域名信息', { count: domains.length, budgetMs });
 
+  // 捕获当前请求瞬间的管理器引用，防止异步等待期间被并发请求替换
+  const customManager = appState.customDomainManager;
+  const freeManager = appState.freeDomainManager;
+  const whoisService = getWhoisService();
+  const kv = appState.env ? appState.env.DOMAIN_INFO : null;
+
   // 加载自定义域名
-  await appState.customDomainManager.loadFromKV();
-  const customDomains = appState.customDomainManager.getAllDomains();
+  await customManager.loadFromKV();
+  const customDomains = customManager.getAllDomains();
 
   // 合并Cloudflare域名和自定义域名 - 自定义域名优先用于覆盖修正
   const customDomainsMap = new Map(customDomains.map(d => [d.domain, d]));
@@ -341,7 +369,7 @@ export async function fetchDomainInfo(domains, options = {}) {
   // DNS 探测跑在 Cron 里（managers/health-store.js），渲染路径塞不进几十个域名的探测，
   // 而且用户打开页面的时刻本来也不该决定"要不要探测"
   const healthMap = await readHealthBatch(
-    appState.env ? appState.env.DOMAIN_INFO : null,
+    kv,
     allDomainsToProcess.map(item => item.name)
   );
 
@@ -361,7 +389,7 @@ export async function fetchDomainInfo(domains, options = {}) {
 
     if (!manualOnly) {
       try {
-        live = await getWhoisService().query(domain.name, { cacheOnly: overBudget() });
+        live = await (whoisService || getWhoisService()).query(domain.name, { cacheOnly: overBudget() });
       } catch (error) {
         logger.warn('自定义域名查询失败', { domain: domain.name, error: error.message });
       }
@@ -370,11 +398,11 @@ export async function fetchDomainInfo(domains, options = {}) {
     // 免费域名的「注册商」在注册表里就有，别让它依赖查询结果：
     // wi.fs.kg 这类平台自切的命名空间，WHOIS 代理查不到注册商，页面上就是
     // 「注册商 Unknown」配一个真实的到期日。第三条参数是那条兜底
-    const freeInfo = appState.freeDomainManager.getInfo(domain.name);
+    const freeInfo = freeManager.getInfo(domain.name);
     const merged = mergeCustomDomainRecord(info, live, freeInfo);
     // 免费后缀的永久属性来自注册表，merge 里看不到，这里补上
     merged.isPermanent = merged.isPermanent
-      || appState.freeDomainManager.isPermanent(domain.name);
+      || freeManager.isPermanent(domain.name);
 
     return {
       ...domain,
@@ -382,7 +410,7 @@ export async function fetchDomainInfo(domains, options = {}) {
       status: info.status || 'Active',
       notes: info.notes || '',
       serviceProvider: info.serviceProvider,
-      isFree: appState.freeDomainManager.isFree(domain.name),
+      isFree: freeManager.isFree(domain.name),
       lastUpdated: info.lastUpdated || new Date().toISOString()
     };
   };
@@ -402,9 +430,9 @@ export async function fetchDomainInfo(domains, options = {}) {
         // service.query() 内部已处理免费域名：配置了 lookup 时会拉取真实到期日，
         // 失败则回退到注册表元数据。这里直接采信它的返回值，不再用 freeInfo 覆盖，
         // 否则实时查到的 expirationDate 会被 'Auto-Renewal' 顶掉。
-        const service = getWhoisService();
+        const service = whoisService || getWhoisService();
         const whoisInfo = await service.query(domain.name, { cacheOnly: overBudget() });
-        const freeInfo = appState.freeDomainManager.getInfo(domain.name);
+        const freeInfo = freeManager.getInfo(domain.name);
 
         processedDomain = {
           ...domain,
@@ -589,11 +617,44 @@ export async function collectDomainsForDigest(options = {}) {
     logger.error('提醒任务拉取域名失败', { error: error.message });
   }
 
+  // 先加载自定义域名（含管理员对 Cloudflare 域名的续费/手工覆盖记录），
+  // 同名域名以自定义覆盖为准，避免已标记续费的域名仍按旧 WHOIS 缓存误报或重复推送
+  const customMap = new Map();
+  const customManager = appState.customDomainManager;
+  try {
+    if (customManager) {
+      await customManager.loadFromKV();
+      for (const item of customManager.getAllDomains()) {
+        if (item && item.domain) {
+          customMap.set(String(item.domain).toLowerCase(), item);
+        }
+      }
+    }
+  } catch (e) {
+    logger.warn('提醒任务读取自定义域名失败', { error: e.message });
+  }
+
   const cache = appState.cacheManager;
+  const seenZones = new Set();
 
   for (const zone of zones) {
     const name = zone && zone.name;
     if (!name) continue;
+    const lower = String(name).toLowerCase();
+    seenZones.add(lower);
+
+    const override = customMap.get(lower);
+    if (override && override.autoUpdateWhois === false) {
+      out.push({
+        name,
+        account: zone.username || '',
+        registrar: override.registrar || 'Unknown',
+        expirationDate: override.expirationDate || 'Unknown',
+        isPermanent: Boolean(override.isPermanent) || isPermanentDate(override.expirationDate),
+        status: override.status || null
+      });
+      continue;
+    }
 
     let info = null;
     try {
@@ -603,35 +664,43 @@ export async function collectDomainsForDigest(options = {}) {
     }
 
     if (info) {
+      const merged = override
+        ? mergeCustomDomainRecord(override, info, appState.freeDomainManager ? appState.freeDomainManager.getInfo(name) : null)
+        : info;
       out.push({
         name,
         account: zone.username || '',
-        registrar: info.registrar || 'Unknown',
-        expirationDate: info.expirationDate || 'Unknown',
-        isPermanent: Boolean(info.isPermanent) || isPermanentDate(info.expirationDate),
+        registrar: merged.registrar || 'Unknown',
+        expirationDate: merged.expirationDate || 'Unknown',
+        isPermanent: Boolean(merged.isPermanent) || isPermanentDate(merged.expirationDate),
         // 注册局状态（EPP）交给巡检判定。这里只搬运，不做解释
-        status: info.status || null
+        status: info.status || (override && override.status) || null
+      });
+    } else if (override) {
+      out.push({
+        name,
+        account: zone.username || '',
+        registrar: override.registrar || 'Unknown',
+        expirationDate: override.expirationDate || 'Unknown',
+        isPermanent: Boolean(override.isPermanent) || isPermanentDate(override.expirationDate),
+        status: override.status || null
       });
     } else {
       pending.push({ name, account: zone.username || '' });
     }
   }
 
-  // 自定义域名直接来自 KV，不需要网络
-  try {
-    await appState.customDomainManager.loadFromKV();
-    for (const item of appState.customDomainManager.getAllDomains()) {
-      out.push({
-        name: item.domain,
-        account: '自定义域名',
-        registrar: item.registrar || 'Unknown',
-        expirationDate: item.expirationDate || 'Unknown',
-        isPermanent: isPermanentDate(item.expirationDate),
-        status: item.status || null
-      });
-    }
-  } catch (e) {
-    logger.warn('提醒任务读取自定义域名失败', { error: e.message });
+  // 纯自定义域名（不在 Cloudflare Zones 里的）直接来自 KV，不需要网络
+  for (const [lower, item] of customMap.entries()) {
+    if (seenZones.has(lower)) continue;
+    out.push({
+      name: item.domain,
+      account: '自定义域名',
+      registrar: item.registrar || 'Unknown',
+      expirationDate: item.expirationDate || 'Unknown',
+      isPermanent: Boolean(item.isPermanent) || isPermanentDate(item.expirationDate),
+      status: item.status || null
+    });
   }
 
   const service = getWhoisService();

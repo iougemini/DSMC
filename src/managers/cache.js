@@ -123,12 +123,18 @@ export class CacheManager {
   async clearWhere(predicate) {
     if (typeof predicate !== 'function') return 0;
 
-    const list = await this.kv.list({ prefix: 'whois_' });
-    const domains = list.keys
-      .map(item => item.name.slice('whois_'.length))
-      .filter(predicate);
+    const matched = [];
+    let cursor = undefined;
+    do {
+      const list = await this.kv.list({ prefix: 'whois_', cursor });
+      for (const item of list.keys) {
+        const domain = item.name.slice('whois_'.length);
+        if (predicate(domain)) matched.push(domain);
+      }
+      cursor = list.list_complete === false ? list.cursor : undefined;
+    } while (cursor);
 
-    for (const domain of domains) {
+    for (const domain of matched) {
       this.memCache.delete(domain);
       try {
         await this.kv.delete(`whois_${domain}`);
@@ -137,8 +143,8 @@ export class CacheManager {
       }
     }
 
-    if (domains.length) logger.info('按条件清理缓存完成', { count: domains.length });
-    return domains.length;
+    if (matched.length) logger.info('按条件清理缓存完成', { count: matched.length });
+    return matched.length;
   }
 
   async delete(domain) {
@@ -150,12 +156,19 @@ export class CacheManager {
     // 清空内存缓存
     this.memCache.clear();
 
-    const list = await this.kv.list({ prefix: 'whois_' });
+    const allKeys = [];
+    let cursor = undefined;
+    do {
+      const list = await this.kv.list({ prefix: 'whois_', cursor });
+      allKeys.push(...list.keys);
+      cursor = list.list_complete === false ? list.cursor : undefined;
+    } while (cursor);
+
     let deletedCount = 0;
 
     const batchSize = 50;
-    for (let i = 0; i < list.keys.length; i += batchSize) {
-      const batch = list.keys.slice(i, i + batchSize);
+    for (let i = 0; i < allKeys.length; i += batchSize) {
+      const batch = allKeys.slice(i, i + batchSize);
 
       await Promise.all(batch.map(async (key) => {
         try {
@@ -166,7 +179,7 @@ export class CacheManager {
         }
       }));
 
-      if (i + batchSize < list.keys.length) {
+      if (i + batchSize < allKeys.length) {
         await new Promise(resolve => setTimeout(resolve, 100));
       }
     }

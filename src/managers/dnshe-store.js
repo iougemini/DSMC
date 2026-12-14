@@ -26,14 +26,18 @@ const MAX_CREDENTIALS = 20;
 
 /** 校验并规范化 */
 export function normalizeDnshePayload(data, options = {}) {
+  const requireKey = options.requireKey !== false;
   const requireSecret = options.requireSecret !== false;
   const raw = data || {};
 
-  const key = String(raw.key || '').trim();
-  const secret = String(raw.secret || '').trim();
+  const rawKey = String(raw.key || '').trim();
+  // 编辑时前端留空或误把掩码回传，均视为保持原 Key 不修改
+  const key = (!requireKey && rawKey.includes('••')) ? '' : rawKey;
+  const rawSecret = String(raw.secret || '').trim();
+  const secret = (!requireSecret && rawSecret.includes('••')) ? '' : rawSecret;
 
-  if (!key) throw new Error('请填写 DNSHE API Key');
-  if (!/^[A-Za-z0-9_-]{8,200}$/.test(key)) {
+  if (!key && requireKey) throw new Error('请填写 DNSHE API Key');
+  if (key && !/^[A-Za-z0-9_-]{8,200}$/.test(key)) {
     throw new Error('API Key 格式异常（只允许字母、数字、下划线、连字符）');
   }
 
@@ -88,13 +92,17 @@ export async function upsertDnsheCredential(kv, payload, id) {
     const index = list.findIndex(item => item.id === id);
     if (index === -1) throw new Error('凭证不存在，可能已被删除');
 
-    const patch = normalizeDnshePayload(payload, { requireSecret: false });
+    const patch = normalizeDnshePayload(payload, { requireKey: false, requireSecret: false });
     const prev = list[index];
+    const nextKey = patch.key || prev.key;
+    if (list.some((item, idx) => idx !== index && item.key === nextKey)) {
+      throw new Error('这条 API Key 已经添加过了');
+    }
     list[index] = {
       ...prev,
       label: patch.label,
-      key: patch.key,
-      // secret 留空表示不修改
+      // key / secret 留空表示不修改，保留原值
+      key: nextKey,
       secret: patch.secret || prev.secret,
       enabled: payload && payload.enabled !== undefined ? payload.enabled !== false : prev.enabled !== false,
       updatedAt: now

@@ -214,11 +214,12 @@ export async function saveNotifyRules(kv, patch) {
 export async function loadNotifyState(kv) {
   const stored = await readConfig(kv, STATE_KEY, null);
   if (!stored || typeof stored !== 'object') {
-    return { lastRunAt: null, lastFingerprint: '', lastResult: [], sentOn: null };
+    return { lastRunAt: null, lastFingerprint: '', lastHealthFingerprint: '', lastResult: [], sentOn: null };
   }
   return {
     lastRunAt: stored.lastRunAt || null,
     lastFingerprint: stored.lastFingerprint || '',
+    lastHealthFingerprint: stored.lastHealthFingerprint || '',
     lastResult: Array.isArray(stored.lastResult) ? stored.lastResult : [],
     sentOn: stored.sentOn || null
   };

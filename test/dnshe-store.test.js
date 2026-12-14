@@ -79,6 +79,21 @@ describe('DNSHE 凭证：CRUD', () => {
     assert.equal(stored.secret, SECRET_A);
   });
 
+  it('编辑时 Key 留空或回传掩码均保留原值', async () => {
+    const kv = fakeKV();
+    const created = await upsertDnsheCredential(kv, { key: KEY_A, secret: SECRET_A });
+
+    await upsertDnsheCredential(kv, { label: '仅改标签', key: '', secret: '' }, created.id);
+    assert.equal(readJSON(kv, DNSHE_KEY)[0].key, KEY_A);
+
+    const masked = publicCredential(readJSON(kv, DNSHE_KEY)[0]).keyMasked;
+    await upsertDnsheCredential(kv, { label: '掩码回传', key: masked, secret: '' }, created.id);
+    const stored = readJSON(kv, DNSHE_KEY)[0];
+    assert.equal(stored.label, '掩码回传');
+    assert.equal(stored.key, KEY_A);
+    assert.equal(stored.secret, SECRET_A);
+  });
+
   it('删除不存在的凭证报错', async () => {
     await assert.rejects(() => removeDnsheCredential(fakeKV(), 'dnshe_x'), /不存在/);
   });

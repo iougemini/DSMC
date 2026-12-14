@@ -7,7 +7,7 @@ import { appState } from './app-state.js';
  * 这些值会出现在侧边栏、登录页与「关于」页，可通过环境变量覆盖，
  * 方便 fork 后换成自己的仓库与社群。
  */
-export const PROJECT = {
+export const DEFAULT_PROJECT = Object.freeze({
   NAME: 'DSMC',
   FULL_NAME: 'Domain Status Manager for Cloudflare',
   DESCRIPTION: '基于 Cloudflare Workers 的域名状态管理系统',
@@ -15,7 +15,9 @@ export const PROJECT = {
   COMMUNITY: 'https://niege.app',
   WECHAT: 'niepantea',
   LICENSE: 'MIT'
-};
+});
+
+export const PROJECT = { ...DEFAULT_PROJECT };
 
 export const CONFIG = {
   VERSION: "2.12.0",
@@ -225,11 +227,11 @@ export function validateConfig() {
     errors.push('CF_API_KEYS 和 USERNAMES 数量不匹配');
   }
 
-  if (!appState.ACCESS_PASSWORD) {
+  if (!appState.ACCESS_PASSWORD && !appState.ACCESS_PASSWORD_HASH) {
     errors.push('ACCESS_PASSWORD 未配置');
   }
 
-  if (!appState.ADMIN_PASSWORD) {
+  if (!appState.ADMIN_PASSWORD && !appState.ADMIN_PASSWORD_HASH) {
     errors.push('ADMIN_PASSWORD 未配置');
   }
 

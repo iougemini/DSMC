@@ -80,7 +80,7 @@ export function renderLogin(title, action, errorMessage) {
     '<meta name="color-scheme" content="dark light">\n' +
     '<title>' + escapeHtml(title) + ' · DSMC</title>\n' +
     FAVICON_LINK + THEME_COLOR_META +
-    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t)document.documentElement.dataset.theme=t;else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light";}catch(e){}</script>\n' +
+    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light";}catch(e){}</script>\n' +
     '<style>' + LOGIN_CSS + FOOTER_CSS + '</style>\n</head>\n<body>\n' +
     '<button class="theme" id="themeBtn" aria-label="切换主题">' + MOON + '</button>' +
     '<div class="wrap"><div class="card" id="card">' +
@@ -108,7 +108,7 @@ export function renderLogin(title, action, errorMessage) {
     '<script>\n' +
     'var root=document.documentElement;\n' +
     'var btn=document.getElementById("themeBtn");\n' +
-    'btn.addEventListener("click",function(){root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("dk-theme",root.dataset.theme);}catch(e){}});\n' +
+    'btn.addEventListener("click",function(){root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("dsmc-theme",root.dataset.theme);localStorage.setItem("dk-theme",root.dataset.theme);}catch(e){}});\n' +
     'var pwd=document.getElementById("pwd");\n' +
     'var eye=document.getElementById("eye");\n' +
     'eye.addEventListener("click",function(){var show=pwd.type==="password";pwd.type=show?"text":"password";eye.setAttribute("aria-label",show?"隐藏密码":"显示密码");pwd.focus();});\n' +

@@ -16,6 +16,7 @@
 // 这两个反直觉的差异是踩过的坑，别"顺手统一"。
 
 const encoder = new TextEncoder();
+import { validateExternalHttpUrl } from '../validators.js';
 
 /* ---------------- 通用工具 ---------------- */
 
@@ -570,10 +571,10 @@ export function normalizeChannelConfig(type, config) {
     if (value) out[field.name] = value;
   }
 
-  // 有 URL 的渠道顺手做个格式检查，避免保存后才发现请求直接失败
+  // 有 URL 的渠道做完整协议与 SSRF 私网地址校验，避免向环回/内网发起请求
   for (const key of ['url', 'webhook', 'server']) {
-    if (out[key] && !/^https?:\/\/[^\s]+$/i.test(out[key])) {
-      throw new Error('地址必须以 http(s):// 开头');
+    if (out[key]) {
+      validateExternalHttpUrl(out[key], key);
     }
   }
 

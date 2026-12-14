@@ -95,7 +95,13 @@ export default {
       return await router.handle(request, env, ctx);
     } catch (error) {
       console.error('请求处理异常:', error);
-      return new Response(`Internal Server Error: ${error.message}`, { status: 500 });
+      return new Response('Internal Server Error', {
+        status: 500,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff'
+        }
+      });
     }
   },
 
