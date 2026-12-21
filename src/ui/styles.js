@@ -41,6 +41,27 @@ html[data-theme="light"]{
   --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7B8E' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
   color-scheme:light;
 }
+/* 暖纸手账主题（TiboSay · Warm Paper + Soft Neo-Brutalism） */
+html[data-theme="tibosay"]{
+  --bg:#FFF6E5;--bg-2:#FFFDF7;--surface:#FFFDF7;--surface-2:#F7EBD4;--surface-3:#EFE0C2;
+  --border:rgba(79,56,29,.26);--border-2:#604F3E;
+  --text:#26201A;--text-2:#5C5347;--text-3:#6B5F4F;
+  --accent:#FF5C2B;--accent-2:#B13D17;--accent-soft:rgba(255,216,77,.42);
+  --ok:#217346;--ok-soft:rgba(185,230,166,.46);
+  --warn:#9A4D09;--warn-soft:rgba(255,216,77,.45);
+  --danger:#B91C1C;--danger-soft:rgba(255,185,204,.46);
+  --violet:#6D28D9;--violet-soft:rgba(165,220,255,.42);
+  --shadow:2px 3px 0 rgba(66,48,31,.68),0 10px 24px rgba(68,49,24,.12);
+  --glow:radial-gradient(900px 420px at 80% -10%,rgba(255,216,77,.22),transparent 62%);
+  --grid:rgba(96,79,62,.14);
+  --hero-glow:radial-gradient(520px 220px at 0% 0%,rgba(255,240,189,.75),transparent 72%);
+  --topbar:rgba(255,246,229,.90);
+  --tb-watch:#FFF0BD;--tb-sun:#FFD84D;--tb-sun-h:#FFE070;--tb-ink:#604F3E;--tb-soft:rgba(79,56,29,.20);
+  --tb-sm:1px 2px 0 rgba(66,48,31,.68);
+  --tb-card-sh:0 2px 0 rgba(68,49,24,.08),0 4px 10px rgba(68,49,24,.05);
+  --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235C5347' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
+  color-scheme:light;
+}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
 body::before{content:'';position:fixed;inset:0;background:var(--glow);pointer-events:none;z-index:0}
@@ -82,9 +103,9 @@ h1,h2,h3,h4,p{margin:0}
 .badge{margin-left:auto;font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-variant-numeric:tabular-nums;font-weight:500}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .rail-foot{margin-top:auto;display:grid;gap:10px}
-.theme-toggle{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--surface-2);border:1px solid var(--border);padding:3px;border-radius:9px}
-.theme-toggle button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0;border-radius:6px;font-size:11.5px;color:var(--text-3);transition:background var(--t),color var(--t)}
-.theme-toggle button.on{background:var(--surface-3);color:var(--text)}
+.theme-toggle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--surface-2);border:1px solid var(--border);padding:3px;border-radius:9px}
+.theme-toggle button{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border-radius:6px;font-size:11px;color:var(--text-3);transition:background var(--t),color var(--t);white-space:nowrap}
+.theme-toggle button.on{background:var(--surface-3);color:var(--text);font-weight:600}
 .user{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px}
 .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#7C5CFF,#4C8DFF);display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;flex:none}
 .user b{display:block;font-size:12.5px;font-weight:500}
@@ -95,10 +116,22 @@ h1,h2,h3,h4,p{margin:0}
 .topbar h1{font-size:16.5px;font-weight:600;letter-spacing:-.015em}
 .topbar p{margin-top:2px;font-size:11.5px;color:var(--text-3)}
 .topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
-.topbar-theme{display:none}
-.topbar-theme .sun{display:none}
+.theme-pop{position:relative;display:none}
+.topbar-theme{display:inline-flex}
+.topbar-theme .sun,.topbar-theme .book{display:none}
 html[data-theme="light"] .topbar-theme .sun{display:block}
 html[data-theme="light"] .topbar-theme .moon{display:none}
+html[data-theme="tibosay"] .topbar-theme .book{display:block}
+html[data-theme="tibosay"] .topbar-theme .moon{display:none}
+.theme-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:142px;padding:5px;border-radius:12px;border:1px solid var(--border-2);background:var(--surface);box-shadow:var(--shadow);display:grid;gap:2px;z-index:45}
+.theme-menu[hidden]{display:none}
+.theme-opt{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border-radius:8px;font-size:12.5px;color:var(--text-2);text-align:left;transition:background var(--t),color var(--t)}
+.theme-opt:hover{background:var(--surface-2);color:var(--text)}
+.theme-opt.on{background:var(--surface-3);color:var(--text);font-weight:600}
+.theme-opt .sw{width:13px;height:13px;border-radius:50%;flex:none;border:1.5px solid rgba(128,128,128,.35)}
+.theme-opt .sw-dark{background:linear-gradient(135deg,#0F1620 52%,#4C8DFF 52%);border-color:#334155}
+.theme-opt .sw-light{background:linear-gradient(135deg,#FFFFFF 52%,#2563EB 52%);border-color:#CBD5E1}
+.theme-opt .sw-tibo{background:linear-gradient(135deg,#FFF6E5 52%,#FFD84D 52%);border-color:#604F3E}
 .content{padding:20px 26px 8px;width:100%;max-width:1560px;margin:0 auto;flex:1 1 auto}
 
 /* Buttons */
@@ -419,7 +452,7 @@ textarea.input{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line
   .rail{padding:14px 10px;align-items:center}
   .brand{padding:2px 0 14px}
   .brand div,.nav-item span,.nav-item .badge,.rail-foot .theme-toggle,.user div,.nav-label{display:none}
-  .topbar-theme{display:inline-flex}
+  .theme-pop{display:block}
   .nav-item{justify-content:center;padding:10px 0}
   .user{justify-content:center}
   .hero{grid-template-columns:1fr}
@@ -501,6 +534,51 @@ html.no-scroll,body.no-scroll{overflow:hidden}
    隔一个显示一个，时间轴照样读得出来；柱子一根都不少 */
 @media (max-width:520px){
   .bar-col:nth-child(even) .bar-label{visibility:hidden}
+}
+
+/* ── 暖纸手账（TiboSay）管理面板组件覆盖 ─────────────────────────────── */
+html[data-theme="tibosay"] body{font-family:"SF Pro Rounded","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",sans-serif}
+html[data-theme="tibosay"] body::after{background:radial-gradient(var(--grid) 1px,transparent 1.3px) 0 0/18px 18px;opacity:.75;-webkit-mask-image:none;mask-image:none}
+html[data-theme="tibosay"] .rail{background:linear-gradient(180deg,var(--bg-2),var(--bg));border-right:1.5px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .mark,html[data-theme="tibosay"] .about-mark{background:linear-gradient(160deg,#FF7A45,#FF5C2B);border:1.5px solid var(--tb-ink);box-shadow:var(--tb-sm)}
+html[data-theme="tibosay"] .avatar{background:linear-gradient(135deg,#FF7A45,#FFD84D);color:#26201A;border:1.5px solid var(--tb-ink)}
+html[data-theme="tibosay"] .nav-item.active{background:var(--tb-sun);color:#26201A;font-weight:650;box-shadow:inset 0 0 0 1.5px var(--tb-ink),var(--tb-sm)}
+html[data-theme="tibosay"] .nav-item.active svg{color:#26201A}
+html[data-theme="tibosay"] .theme-toggle{border:1.5px solid var(--tb-ink);border-radius:999px;background:var(--surface);box-shadow:var(--tb-sm)}
+html[data-theme="tibosay"] .theme-toggle button{border-radius:999px;color:var(--text-2)}
+html[data-theme="tibosay"] .theme-toggle button.on{background:var(--tb-sun);color:#26201A}
+html[data-theme="tibosay"] .topbar{border-bottom:1.5px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .btn{border:1.5px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);transition:transform .14s,box-shadow .14s,background .14s,border-color .14s}
+html[data-theme="tibosay"] .btn:hover{border-color:var(--tb-ink);background:var(--tb-sun-h);color:#26201A}
+html[data-theme="tibosay"] .btn.primary{background:var(--tb-sun);border:1.5px solid var(--tb-ink);color:#26201A;font-weight:650;box-shadow:var(--tb-sm)}
+html[data-theme="tibosay"] .btn.primary:hover{filter:none;background:var(--tb-sun-h);transform:translateY(-1px)}
+html[data-theme="tibosay"] .btn.primary:active{transform:translate(1px,2px);box-shadow:none}
+html[data-theme="tibosay"] .btn.ghost{background:transparent;border-color:transparent}
+html[data-theme="tibosay"] .btn.ghost:hover{background:var(--surface-2);border-color:var(--border)}
+html[data-theme="tibosay"] .card{border:1.5px solid var(--border);border-radius:16px;box-shadow:var(--tb-card-sh)}
+html[data-theme="tibosay"] .hero{border-color:var(--tb-ink);box-shadow:var(--tb-sm)}
+html[data-theme="tibosay"] .hero-side{border-left:1.5px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .table thead th{background:var(--surface-2);border-bottom:1.5px solid var(--tb-ink);color:var(--text-2);font-weight:650}
+html[data-theme="tibosay"] .table tbody td{border-bottom:1px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .table-foot{border-top:1px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .toolbar{border-bottom:1px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .search,html[data-theme="tibosay"] .field,html[data-theme="tibosay"] .input,html[data-theme="tibosay"] textarea.input{border:1.5px solid var(--border);background:var(--bg);border-radius:11px}
+html[data-theme="tibosay"] .search:focus-within,html[data-theme="tibosay"] .input:focus,html[data-theme="tibosay"] .field:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,92,43,.16)}
+html[data-theme="tibosay"] .chip{border:1.5px solid var(--border);background:var(--surface);color:var(--text-2)}
+html[data-theme="tibosay"] .chip:hover{border-color:var(--tb-ink);background:var(--tb-sun-h);color:#26201A}
+html[data-theme="tibosay"] .chip.on{background:var(--tb-sun);border-color:var(--tb-ink);color:#26201A;font-weight:650;box-shadow:var(--tb-sm)}
+html[data-theme="tibosay"] .pill{border-color:rgba(79,56,29,.22)}
+html[data-theme="tibosay"] .callout{border-style:dashed;border-width:1.5px;border-radius:12px}
+html[data-theme="tibosay"] .callout.info{background:var(--tb-watch);border-color:var(--tb-ink);color:#26201A}
+html[data-theme="tibosay"] .drawer,html[data-theme="tibosay"] .modal{border:1.5px solid var(--tb-ink);box-shadow:var(--shadow)}
+html[data-theme="tibosay"] .theme-menu{border:1.5px solid var(--tb-ink);box-shadow:var(--shadow)}
+html[data-theme="tibosay"] .theme-opt.on{background:var(--tb-sun);color:#26201A}
+html[data-theme="tibosay"] .toast{background:#1C1713;color:#F6E8CF;border:1.5px solid var(--tb-sun);border-radius:12px;box-shadow:var(--shadow)}
+html[data-theme="tibosay"] .site-foot{border-top:1.5px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .site-friendbar{border-bottom:1px dashed var(--tb-soft)}
+@media (max-width:760px){
+  html[data-theme="tibosay"] .rail{border-right:0;border-top:1.5px dashed var(--tb-soft);background:var(--bg)}
+  html[data-theme="tibosay"] .hero-side{border-left:0;border-top:1.5px dashed var(--tb-soft)}
 }
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

@@ -188,9 +188,12 @@ describe('侧栏分组标题', () => {
     assert.ok(html.includes('>设置</span>') || html.includes('设置'));
   });
 
-  it('顶栏提供窄屏主题切换按钮（.topbar-theme）', () => {
+  it('顶栏提供窄屏主题切换按钮（.topbar-theme）与显式菜单，侧栏支持深色/浅色/暖纸三选', () => {
     const html = page(true);
     assert.match(html, /class="btn ghost icon topbar-theme"[^>]*data-action="toggle-theme"/);
+    assert.match(html, /id="topbarThemeMenu"/);
+    assert.match(html, /data-theme-set="tibosay"[^>]*>[^<]*<svg[\s\S]*?暖纸<\/button>/);
+    assert.match(html, /暖纸手账/);
   });
 });
 

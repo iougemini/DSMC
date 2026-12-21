@@ -151,15 +151,28 @@ export function clientScript() {
   }
 
   /* ---------------- 主题 ---------------- */
-  function setTheme(theme) {
-    if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+  var PANEL_THEMES = ['dark', 'light', 'tibosay'];
+  function closeThemeMenu() {
+    var m = $('#topbarThemeMenu');
+    var b = $('.topbar-theme');
+    if (m) m.hidden = true;
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+  function setTheme(theme, persist) {
+    if (PANEL_THEMES.indexOf(theme) === -1) theme = 'dark';
     document.documentElement.dataset.theme = theme;
+    var cs = document.querySelector('meta[name="color-scheme"]');
+    if (cs) cs.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
     $$('[data-theme-set]').forEach(function (b) {
       var on = b.getAttribute('data-theme-set') === theme;
       b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
+      if (b.getAttribute('role') === 'menuitemradio') b.setAttribute('aria-checked', String(on));
+      else b.setAttribute('aria-pressed', String(on));
     });
-    try { localStorage.setItem('dsmc-theme', theme); } catch (e) {}
+    closeThemeMenu();
+    if (persist !== false) {
+      try { localStorage.setItem('dsmc-theme', theme); } catch (e) {}
+    }
   }
 
   /* ---------------- 域名表 ---------------- */
@@ -1115,6 +1128,9 @@ export function clientScript() {
       return;
     }
 
+    var themePop = $('#topbarThemePop');
+    if (themePop && !themePop.contains(e.target)) closeThemeMenu();
+
     var nav = e.target.closest('[data-view-link]');
     if (nav) { showView(nav.getAttribute('data-view-link')); return; }
 
@@ -1130,7 +1146,15 @@ export function clientScript() {
       if (action === 'close-drawer') { closeDrawer(); return; }
       if (action === 'close-modal') { closeModal(); return; }
       if (action === 'toggle-theme') {
-        setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+        var menu = $('#topbarThemeMenu');
+        if (menu) {
+          var open = menu.hidden;
+          menu.hidden = !open;
+          actEl.setAttribute('aria-expanded', String(open));
+        } else {
+          var cur = document.documentElement.dataset.theme || 'dark';
+          setTheme(PANEL_THEMES[(PANEL_THEMES.indexOf(cur) + 1) % PANEL_THEMES.length]);
+        }
         return;
       }
 
@@ -1546,6 +1570,8 @@ export function clientScript() {
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+      var tm = document.getElementById('topbarThemeMenu');
+      if (tm && !tm.hidden) { closeThemeMenu(); return; }
       var drawer = document.getElementById('drawer');
       if (drawer && drawer.classList.contains('on')) { closeDrawer(); return; }
       if (state.q) {
@@ -1575,10 +1601,17 @@ export function clientScript() {
       var params = new URLSearchParams(location.search);
       var forced = params.get('theme');
       var saved = localStorage.getItem('dsmc-theme') || localStorage.getItem('dk-theme');
-      if (forced === 'light' || forced === 'dark') setTheme(forced);
-      else if (saved === 'light' || saved === 'dark') setTheme(saved);
-      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) setTheme('light');
+      if (forced && PANEL_THEMES.indexOf(forced) !== -1) setTheme(forced);
+      else if (saved && PANEL_THEMES.indexOf(saved) !== -1) setTheme(saved, false);
+      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) setTheme('light', false);
+      else setTheme('dark', false);
     } catch (e) {}
+
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'dsmc-theme' && e.newValue && PANEL_THEMES.indexOf(e.newValue) !== -1) {
+        setTheme(e.newValue, false);
+      }
+    });
 
     initRows();
     applyTable();

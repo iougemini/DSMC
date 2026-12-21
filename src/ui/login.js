@@ -21,6 +21,14 @@ html[data-theme="light"]{
   --grid:rgba(15,26,43,.04);--glow1:rgba(37,99,235,.10);
   color-scheme:light;
 }
+html[data-theme="tibosay"]{
+  --bg:#FFF6E5;--surface:#FFFDF7;--surface-2:#F7EBD4;--border:rgba(79,56,29,.28);--border-2:#604F3E;
+  --text:#26201A;--text-2:#5C5347;--text-3:#6B5F4F;--accent:#B13D17;--accent-soft:rgba(255,92,43,.14);
+  --danger:#B13D17;--danger-soft:rgba(255,92,43,.14);
+  --grid:rgba(96,79,62,.14);--glow1:rgba(255,216,77,.24);
+  --tb-sun:#FFD84D;--tb-sun-h:#FFE070;--tb-ink:#604F3E;--tb-soft:rgba(79,56,29,.2);
+  color-scheme:light;
+}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 86px;position:relative;overflow-x:hidden;overflow-y:auto}
 body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%)}
 body::after{content:'';position:fixed;width:900px;height:900px;left:50%;top:-420px;transform:translateX(-50%);background:radial-gradient(circle,var(--glow1),transparent 62%);pointer-events:none}
@@ -54,14 +62,29 @@ button.submit[disabled]{opacity:.7;cursor:default}
 .foot .sep{padding-left:9px;border-left:1px solid var(--border-2)}
 .foot a{color:var(--text-2);text-decoration:none}
 .foot a:hover{color:var(--text)}
-.theme{position:fixed;top:18px;right:18px;z-index:2;width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);display:grid;place-items:center;cursor:pointer}
-.theme:hover{color:var(--text)}
+.theme-switch{position:fixed;top:16px;right:16px;z-index:5;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--border-2);background:var(--surface);box-shadow:0 6px 18px -10px rgba(0,0,0,.35)}
+.theme-switch button{height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--text-2);font:inherit;font-size:12px;font-weight:550;cursor:pointer;transition:background var(--t),color var(--t)}
+.theme-switch button:hover{color:var(--text)}
+.theme-switch button.on{background:var(--surface-2);color:var(--text);font-weight:650;box-shadow:inset 0 0 0 1px var(--border)}
+html[data-theme="tibosay"] body{font-family:"SF Pro Rounded","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",sans-serif}
+html[data-theme="tibosay"] body::before{background-image:radial-gradient(var(--grid) 1px,transparent 1.3px);background-size:18px 18px;mask-image:none;-webkit-mask-image:none}
+html[data-theme="tibosay"] .card{border:1.5px solid var(--tb-ink);border-radius:16px;box-shadow:2px 3px 0 rgba(66,48,31,.68),0 10px 24px rgba(68,49,24,.10)}
+html[data-theme="tibosay"] .mark{background:linear-gradient(160deg,#FF7A45,#FF5C2B);border:1.5px solid var(--tb-ink);box-shadow:1px 2px 0 rgba(66,48,31,.68)}
+html[data-theme="tibosay"] .input{border:1.5px solid var(--border);background:var(--bg);border-radius:11px}
+html[data-theme="tibosay"] .input:focus-within{border-color:#FF5C2B;box-shadow:0 0 0 3px rgba(255,92,43,.16)}
+html[data-theme="tibosay"] button.submit{background:var(--tb-sun);color:#26201A;border:1.5px solid var(--tb-ink);border-radius:999px;box-shadow:1px 2px 0 rgba(66,48,31,.68);transition:transform .14s,box-shadow .14s,background .14s}
+html[data-theme="tibosay"] button.submit:hover{filter:none;background:var(--tb-sun-h);transform:translateY(-1px)}
+html[data-theme="tibosay"] button.submit:active{transform:translate(1px,2px);box-shadow:none}
+html[data-theme="tibosay"] .foot{border-top:1px dashed var(--tb-soft)}
+html[data-theme="tibosay"] .theme-switch{border:1.5px solid var(--tb-ink);background:var(--surface);box-shadow:1px 2px 0 rgba(66,48,31,.68)}
+html[data-theme="tibosay"] .theme-switch button.on{background:var(--tb-sun);color:#26201A;box-shadow:none}
 .brandline{position:fixed;bottom:20px;left:0;right:0;text-align:center;font-size:11px;color:var(--text-3);z-index:1}
 .spinner{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}
+html[data-theme="tibosay"] .spinner{border-color:rgba(38,32,26,.25);border-top-color:#26201A}
 @keyframes spin{to{transform:rotate(360deg)}}
 .shake{animation:shake .32s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@media(max-width:420px){.card{padding:24px 20px 20px}}
+@media(max-width:420px){.card{padding:24px 20px 20px}.theme-switch{top:10px;right:10px}.theme-switch button{height:26px;padding:0 8px;font-size:11.5px}}
 @media(max-height:620px){body{justify-content:flex-start;padding:48px 20px 24px}.site-foot.fixed{position:static;margin-top:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
@@ -81,9 +104,13 @@ export function renderLogin(title, action, errorMessage) {
     '<meta name="color-scheme" content="dark light">\n' +
     '<title>' + escapeHtml(title) + ' · DSMC</title>\n' +
     FAVICON_LINK + THEME_COLOR_META +
-    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light";}catch(e){}</script>\n' +
+    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t==="light"||t==="dark"||t==="tibosay")document.documentElement.dataset.theme=t;else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light";var cs=document.querySelector("meta[name=color-scheme]");if(cs)cs.setAttribute("content",document.documentElement.dataset.theme==="dark"?"dark":"light");}catch(e){}</script>\n' +
     '<style>' + LOGIN_CSS + FOOTER_CSS + '</style>\n</head>\n<body>\n' +
-    '<button class="theme" id="themeBtn" aria-label="切换主题">' + MOON + '</button>' +
+    '<div class="theme-switch" id="themeSwitch" role="group" aria-label="选择主题">' +
+      '<button type="button" data-theme-set="dark" aria-pressed="true">深色</button>' +
+      '<button type="button" data-theme-set="light" aria-pressed="false">浅色</button>' +
+      '<button type="button" data-theme-set="tibosay" aria-pressed="false">暖纸</button>' +
+    '</div>' +
     '<div class="wrap"><div class="card" id="card">' +
       '<div class="hd">' +
         '<div class="mark" aria-hidden="true">' + SHIELD + '</div>' +
@@ -108,8 +135,12 @@ export function renderLogin(title, action, errorMessage) {
     footerHtml({ fixed: true }) +
     '<script>\n' +
     'var root=document.documentElement;\n' +
-    'var btn=document.getElementById("themeBtn");\n' +
-    'btn.addEventListener("click",function(){root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("dsmc-theme",root.dataset.theme);localStorage.setItem("dk-theme",root.dataset.theme);}catch(e){}});\n' +
+    'var sw=document.getElementById("themeSwitch");\n' +
+    'var csMeta=document.querySelector("meta[name=color-scheme]");\n' +
+    'function applyLoginTheme(t,persist){if(t!=="light"&&t!=="dark"&&t!=="tibosay")t="dark";root.dataset.theme=t;if(csMeta)csMeta.setAttribute("content",t==="dark"?"dark":"light");if(sw)Array.prototype.forEach.call(sw.querySelectorAll("[data-theme-set]"),function(b){var on=b.getAttribute("data-theme-set")===t;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});if(persist){try{localStorage.setItem("dsmc-theme",t);localStorage.setItem("dk-theme",t);}catch(e){}}}\n' +
+    'applyLoginTheme(root.dataset.theme,false);\n' +
+    'if(sw)sw.addEventListener("click",function(e){var b=e.target.closest("[data-theme-set]");if(b)applyLoginTheme(b.getAttribute("data-theme-set"),true);});\n' +
+    'window.addEventListener("storage",function(e){if(e.key==="dsmc-theme"&&e.newValue)applyLoginTheme(e.newValue,false);});\n' +
     'var pwd=document.getElementById("pwd");\n' +
     'var eye=document.getElementById("eye");\n' +
     'eye.addEventListener("click",function(){var show=pwd.type==="password";pwd.type=show?"text":"password";eye.setAttribute("aria-label",show?"隐藏密码":"显示密码");pwd.focus();});\n' +

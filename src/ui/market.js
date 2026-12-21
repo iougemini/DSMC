@@ -49,11 +49,11 @@ a{color:inherit;text-decoration:none}
 .mbrand .mark{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;
 background:linear-gradient(180deg,#5F9BFF,#2F6BE8);color:#fff;flex:none}
 .mbrand b{font-size:22px;font-weight:650;letter-spacing:.2px}
-/* 右内边距是给右上角那个主题按钮留的位置：按钮落在卡片内侧右上角，
-   标题右对齐后会一路顶到容器右边缘，不让出这 44px 就会被按钮压住。
+/* 右内边距是给右上角主题选择按钮留的位置：按钮落在卡片内侧右上角，
+   标题右对齐后会一路顶到容器右边缘，不让出这 88px 就会被按钮压住。
    视口足够宽时按钮改贴视口角（见下方 @media），那时标题不再让位，
    右边缘就能和下面那排联系方式、和「查看域名详情」严格对齐 */
-.mhtext{flex:1 1 260px;min-width:0;text-align:right;padding-right:44px}
+.mhtext{flex:1 1 260px;min-width:0;text-align:right;padding-right:88px}
 .mhead h1{margin:0;font-size:26px;line-height:1.25;letter-spacing:-.4px;font-weight:650}
 .mhead .intro{margin:4px 0 0;color:var(--text-2);font-size:13.5px;line-height:1.55}
 
@@ -68,26 +68,50 @@ button.contact{cursor:pointer}
 .contact.login{flex:none;margin-left:auto;color:var(--accent-2);background:rgba(95,155,255,.12);border-color:rgba(95,155,255,.45);font-weight:500}
 .contact.login:hover{color:var(--text);background:rgba(95,155,255,.22);border-color:rgba(95,155,255,.75)}
 
-/* 主题切换。默认落在头部卡片的右上角内侧（absolute，定位基准是 .mhead）——
-   fixed 贴视口时，视口一旦窄到卡片顶到边，按钮就会压断 neo 那条 2px 黑描边。
-   只有视口宽到卡片和视口右缘之间空出 50px 以上（≥1240px）才改 fixed 贴角，
+/* 显式主题选择器。默认落在头部卡片的右上角内侧（absolute，定位基准是 .mhead）——
+   fixed 贴视口时，视口一旦窄到卡片顶到边，按钮就会压断描边。
+   只有视口宽到卡片和视口右缘之间空出足够空间（≥1280px）才改 fixed 贴角，
    那时它离卡片足够远，标题也就不必再让位 */
-.themebtn{position:absolute;top:10px;right:10px;z-index:40;width:34px;height:34px;display:grid;place-items:center;
-border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;
-transition:color .16s,border-color .16s}
+.themepick{position:absolute;top:10px;right:10px;z-index:45}
+.themebtn{height:34px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;
+border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;
+font:inherit;font-size:12.5px;font-weight:550;line-height:1;
+transition:color .16s,border-color .16s,background .16s,transform .14s,box-shadow .14s}
 .themebtn:hover{color:var(--text);border-color:rgba(95,155,255,.45)}
-.themebtn .sun{display:none}
-[data-theme="light"] .themebtn .sun{display:block}
-[data-theme="light"] .themebtn .moon{display:none}
-.themebtn .spark{display:none}
-[data-theme="neo"] .themebtn .spark{display:block}
-[data-theme="neo"] .themebtn .moon{display:none}
+.themebtn .ico{display:none;flex:none}
+.themebtn .ico.moon{display:inline-flex}
+[data-theme="light"] .themebtn .ico.sun{display:inline-flex}
+[data-theme="light"] .themebtn .ico.moon{display:none}
+[data-theme="neo"] .themebtn .ico.spark{display:inline-flex}
+[data-theme="neo"] .themebtn .ico.moon{display:none}
+[data-theme="tibosay"] .themebtn .ico.book{display:inline-flex}
+[data-theme="tibosay"] .themebtn .ico.moon{display:none}
+.themebtn .caret{font-size:10px;opacity:.7;transition:transform .16s}
+.themebtn[aria-expanded="true"] .caret{transform:rotate(180deg)}
 
-/* 卡片最宽 1120px 居中，视口 1240px 以上时卡片右缘离视口右缘还有 60px 空当，
-   按钮贴视口角（16+34=50）不会碰到卡片。这时把标题让出的 44px 收回来，
+.thememenu{position:absolute;top:calc(100% + 6px);right:0;min-width:198px;padding:6px;
+border-radius:14px;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow);
+display:grid;gap:3px;z-index:50}
+.thememenu[hidden]{display:none}
+.themeopt{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:0;border-radius:10px;
+background:transparent;color:var(--text-2);font:inherit;font-size:12.5px;text-align:left;white-space:nowrap;cursor:pointer;
+transition:background .14s,color .14s}
+.themeopt:hover{background:var(--surface-2);color:var(--text)}
+.themeopt[aria-checked="true"]{background:var(--surface-2);color:var(--text);font-weight:650}
+.themeopt .sw{width:16px;height:16px;border-radius:50%;flex:none;border:1.5px solid rgba(128,128,128,.38);position:relative;overflow:hidden}
+.themeopt .sw-tibo{background:linear-gradient(135deg,#FFF6E5 52%,#FFD84D 52%);border-color:#604F3E}
+.themeopt .sw-neo{background:linear-gradient(135deg,#F4EFE3 52%,#6F52EB 52%);border-color:#141210}
+.themeopt .sw-light{background:linear-gradient(135deg,#FFFFFF 52%,#2F6BE8 52%);border-color:#CBD5E1}
+.themeopt .sw-dark{background:linear-gradient(135deg,#0E131B 52%,#5F9BFF 52%);border-color:#334155}
+.themeopt .meta{margin-left:auto;padding-left:6px;font-size:10.5px;color:var(--text-3);font-weight:500}
+.themeopt .chk{display:inline-flex;width:13px;flex:none;visibility:hidden;color:var(--accent)}
+.themeopt[aria-checked="true"] .chk{visibility:visible}
+
+/* 卡片最宽 1120px 居中，视口 1280px 以上时卡片右缘离视口右缘有足够空当，
+   选择器贴视口角不会碰到卡片。这时把标题让出的 88px 收回来，
    标题 / 介绍 / 联系方式 / 查看域名详情四条右边缘就落在同一条竖线上 */
-@media (min-width:1240px){
-  .themebtn{position:fixed;top:16px;right:16px}
+@media (min-width:1280px){
+  .themepick{position:fixed;top:16px;right:16px}
   .mhtext{padding-right:0}
 }
 
@@ -203,6 +227,9 @@ transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--edge)}
 [data-theme="neo"] .themebtn{border:2px solid var(--edge);background:var(--surface);color:var(--edge);
 border-radius:10px;box-shadow:3px 3px 0 var(--edge)}
 [data-theme="neo"] .themebtn:hover{background:var(--hl);border-color:var(--edge)}
+[data-theme="neo"] .thememenu{border:2px solid var(--edge);border-radius:14px;background:var(--surface);box-shadow:4px 4px 0 var(--edge)}
+[data-theme="neo"] .themeopt[aria-checked="true"]{background:var(--hl);color:var(--edge)}
+[data-theme="neo"] .themeopt:hover{background:var(--surface-2);color:var(--edge)}
 
 [data-theme="neo"] .mblock-head h2{font-weight:800;letter-spacing:0}
 [data-theme="neo"] .mblock-head h2::before{content:'';display:inline-block;width:10px;height:10px;
@@ -253,11 +280,95 @@ background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transpare
 [data-theme="neo"] .qrbox{background:rgba(20,18,16,.5)}
 [data-theme="neo"] .qrcard{border:2px solid var(--edge);border-radius:16px;box-shadow:6px 6px 0 var(--edge)}
 
+/* ── 暖纸手账主题（TiboSay · Warm Paper + Soft Neo-Brutalism）───────────
+   暖奶油纸底 + 暖米白卡片 + 浅暖黄便签 + 棕墨软描边与虚线分割 + 日黄按压主按钮，
+   还原 aff-nav 的 TiboSay 风格，全自包含零外部字体 CDN 依赖 */
+[data-theme="tibosay"]{--bg:#FFF6E5;--surface:#FFFDF7;--surface-2:#F7EBD4;--border:rgba(79,56,29,.28);
+--text:#26201A;--text-2:#5C5347;--text-3:#6B5F4F;--accent:#FF5C2B;--accent-2:#B13D17;
+--ok:#2B7A4B;--warn:#B13D17;--radius:14px;
+--shadow:2px 3px 0 rgba(66,48,31,.68),0 6px 14px rgba(68,49,24,.07);
+--tb-watch:#FFF0BD;--tb-sun:#FFD84D;--tb-sun-h:#FFE070;--tb-rose:#FFB9CC;--tb-mint:#B9E6A6;--tb-sky:#A5DCFF;
+--tb-ink:#604F3E;--tb-soft:rgba(79,56,29,.18);
+--tb-sm:1px 2px 0 rgba(66,48,31,.68);
+--tb-card-sh:0 2px 0 rgba(68,49,24,.08),0 4px 10px rgba(68,49,24,.05);
+--tb-float:2px 3px 0 rgba(66,48,31,.68),0 12px 28px rgba(68,49,24,.16);
+--grid:transparent;--glow:transparent;color-scheme:light}
+[data-theme="tibosay"] body{font-family:"SF Pro Rounded","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",sans-serif}
+[data-theme="tibosay"] body::before{background:radial-gradient(rgba(96,79,62,.16) 1px,transparent 1.3px) 0 0/18px 18px;
+opacity:.75;-webkit-mask-image:none;mask-image:none}
+[data-theme="tibosay"] .mhead{background:var(--surface);border:1.5px solid var(--tb-ink);border-radius:16px;
+box-shadow:var(--shadow);padding:18px 22px 16px;margin-bottom:22px}
+[data-theme="tibosay"] .mbrand .mark{background:linear-gradient(160deg,#FF7A45,#FF5C2B);color:#fff;
+border:1.5px solid var(--tb-ink);border-radius:13px;box-shadow:var(--tb-sm)}
+[data-theme="tibosay"] .mbrand b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+[data-theme="tibosay"] .mhead h1{display:inline;font-size:26px;font-weight:800;letter-spacing:-.02em;
+background:linear-gradient(transparent 58%,var(--tb-watch) 58%,var(--tb-watch) 96%,transparent 96%);
+box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 4px}
+[data-theme="tibosay"] .mhead .intro{margin-top:7px;font-size:13px;color:var(--text-2)}
+[data-theme="tibosay"] .contacts{margin-top:14px;padding-top:13px;border-top:1px dashed var(--tb-soft)}
+[data-theme="tibosay"] .contact{border:1.5px solid var(--tb-ink);border-radius:999px;background:var(--surface);
+color:var(--text);box-shadow:var(--tb-sm);font-weight:550;font-size:12px;padding:0 11px;
+transition:transform .14s,box-shadow .14s,background .14s}
+[data-theme="tibosay"] .contact[data-kind="wechat"]{background:#E6F5DB}
+[data-theme="tibosay"] .contact[data-kind="mail"]{background:#DEF0FF}
+[data-theme="tibosay"] .contact[data-kind="telegram"]{background:var(--tb-watch)}
+[data-theme="tibosay"] .contact[data-kind="community"]{background:#FFE1EA}
+[data-theme="tibosay"] .contact[data-kind="nav"]{background:var(--bg)}
+[data-theme="tibosay"] .contact:hover{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);transform:translateY(-1px)}
+[data-theme="tibosay"] .contact:active{transform:translate(1px,2px);box-shadow:none}
+[data-theme="tibosay"] .contact b{color:#26201A;font-weight:700}
+[data-theme="tibosay"] .contact.login{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);font-weight:700}
+[data-theme="tibosay"] .contact.login:hover{background:var(--tb-sun-h);color:#26201A;border-color:var(--tb-ink)}
+[data-theme="tibosay"] .themebtn{border:1.5px solid var(--tb-ink);background:var(--surface);color:var(--text);box-shadow:var(--tb-sm)}
+[data-theme="tibosay"] .themebtn:hover{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);transform:translateY(-1px)}
+[data-theme="tibosay"] .themebtn:active{transform:translate(1px,2px);box-shadow:none}
+[data-theme="tibosay"] .thememenu{border:1.5px solid var(--tb-ink);border-radius:14px;background:var(--surface);box-shadow:var(--tb-float)}
+[data-theme="tibosay"] .themeopt{color:var(--text-2);border-radius:10px}
+[data-theme="tibosay"] .themeopt:hover{background:var(--surface-2);color:var(--text)}
+[data-theme="tibosay"] .themeopt[aria-checked="true"]{background:var(--tb-sun);color:#26201A}
+[data-theme="tibosay"] .themeopt[aria-checked="true"] .meta,[data-theme="tibosay"] .themeopt[aria-checked="true"] .chk{color:#26201A}
+[data-theme="tibosay"] .mblock-head h2{font-weight:800;letter-spacing:-.015em;color:var(--text)}
+[data-theme="tibosay"] .mblock-head h2::before{content:'';display:inline-block;width:9px;height:9px;
+margin-right:8px;border:1.5px solid var(--tb-ink);border-radius:3px;background:var(--tb-sun);vertical-align:1px}
+[data-theme="tibosay"] .mblock-head .mcount{font-weight:600;color:var(--text-3)}
+[data-theme="tibosay"] .mblock-featured{background:var(--tb-watch);border:1.5px dashed var(--tb-ink);
+border-radius:16px;box-shadow:var(--tb-card-sh);padding:16px 16px 14px;margin-bottom:26px}
+[data-theme="tibosay"] .mblock-featured .mblock-head h2::before{background:var(--accent)}
+[data-theme="tibosay"] .mfilters{gap:7px}
+[data-theme="tibosay"] .mfilter{border:1.5px solid var(--border);background:var(--surface);color:var(--text-2);
+box-shadow:var(--tb-card-sh);font-weight:600}
+[data-theme="tibosay"] .mfilter:hover{border-color:var(--tb-ink);background:var(--tb-sun-h);color:#26201A;transform:translateY(-1px)}
+[data-theme="tibosay"] .mfilter.on{background:var(--tb-sun);border-color:var(--tb-ink);color:#26201A;box-shadow:var(--tb-sm)}
+[data-theme="tibosay"] .mcard{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+box-shadow:var(--tb-card-sh);transition:transform .16s,box-shadow .16s,border-color .16s}
+[data-theme="tibosay"] .mcard:hover{border-color:var(--tb-ink);transform:translate(-1px,-2px);box-shadow:var(--shadow)}
+[data-theme="tibosay"] .mblock-featured .mcard{border:1.5px solid var(--tb-ink);box-shadow:var(--tb-sm)}
+[data-theme="tibosay"] .mblock-featured .mcard:hover{box-shadow:var(--shadow)}
+[data-theme="tibosay"] .badge{background:var(--tb-sun);color:#26201A;border:1px solid var(--tb-ink);border-radius:999px;font-weight:700;padding:1px 8px}
+[data-theme="tibosay"] .cat{border:1px solid var(--border);border-radius:999px;background:var(--bg);color:#26201A;font-weight:600;padding:1px 9px}
+[data-theme="tibosay"] .cat[data-tone="0"]{background:#E6F5DB;border-color:rgba(79,56,29,.28)}
+[data-theme="tibosay"] .cat[data-tone="1"]{background:#DEF0FF;border-color:rgba(79,56,29,.28)}
+[data-theme="tibosay"] .cat[data-tone="2"]{background:#FFE1EA;border-color:rgba(79,56,29,.28)}
+[data-theme="tibosay"] .cat[data-tone="3"]{background:var(--tb-watch);border-color:rgba(79,56,29,.28)}
+[data-theme="tibosay"] .cat[data-tone="4"]{background:#F3E8D2;border-color:rgba(79,56,29,.28)}
+[data-theme="tibosay"] .mname{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+[data-theme="tibosay"] .mname span{color:var(--text-3);font-weight:600}
+[data-theme="tibosay"] .mfoot{border-top:1px dashed var(--tb-soft);padding-top:10px}
+[data-theme="tibosay"] .price{color:var(--accent-2);font-weight:800;font-size:18px;letter-spacing:-.02em}
+[data-theme="tibosay"] .price.inquire{color:var(--text-2);font-weight:600;font-size:13px}
+[data-theme="tibosay"] .mempty{border:1.5px dashed var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-card-sh)}
+[data-theme="tibosay"] .mempty .ico{background:var(--tb-watch);color:#26201A;border:1.5px solid var(--tb-ink)}
+[data-theme="tibosay"] .site-foot{border-top:1px dashed var(--tb-soft)}
+[data-theme="tibosay"] .site-friendbar{border-bottom:1px dashed var(--tb-soft)}
+[data-theme="tibosay"] .qrbox{background:rgba(23,19,15,.55)}
+[data-theme="tibosay"] .qrcard{border:1.5px solid var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-float)}
+
 @media (max-width:560px){
   .wrap{padding:22px 14px 44px}
   .mhrow{gap:10px}
   .mhtext{flex-basis:100%;text-align:left}
   .mhead h1{font-size:21px}
+  .themebtn{height:32px;padding:0 10px;font-size:12px}
   .mgrid{grid-template-columns:1fr;gap:10px}
   /* 精品区在手机上改横向滑动：它和全部区内容重复，纵向铺开会把页面拉长一倍 */
   .mgrid[data-block="featured"]{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
@@ -265,8 +376,9 @@ background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transpare
   .mgrid[data-block="featured"] .mcard{flex:0 0 76%;scroll-snap-align:start}
   .mgrid[data-block="featured"] .mcard:hover{transform:none}
   /* 精品区是块带内边距的卡片，横向滑动不能再往视口外出血，否则会溢出面板描边 */
-  [data-theme="neo"] .mblock-featured{padding:14px 12px 2px;margin-bottom:22px}
-  [data-theme="neo"] .mblock-featured .mgrid[data-block="featured"]{margin:0;padding:2px 0 8px}
+  [data-theme="neo"] .mblock-featured,[data-theme="tibosay"] .mblock-featured{padding:14px 12px 2px;margin-bottom:22px}
+  [data-theme="neo"] .mblock-featured .mgrid[data-block="featured"],[data-theme="tibosay"] .mblock-featured .mgrid[data-block="featured"]{margin:0;padding:2px 0 8px}
+  [data-theme="tibosay"] .mhead{padding:14px 14px 12px}
   .mcard{padding:14px}
   .mname{font-size:18px}
   /* 手机上胶囊独占一行，登录按钮自然落到下一行右侧 —— 和改版前观感一致 */
@@ -274,7 +386,7 @@ background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transpare
   /* 标题换到第二行、改成左对齐，按钮在卡片右上角压着的是第一行，
      让位交给 LOGO 那侧，标题这一侧就不用再留空 */
   .mhtext{padding-right:0}
-  .mbrand{padding-right:42px}
+  .mbrand{padding-right:86px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
@@ -448,51 +560,84 @@ function cardHtml(item) {
     '</article>';
 }
 
-/** 三套主题的顺序。按钮点一下往后走一格，到末尾回到深色 */
-const THEMES = ['dark', 'light', 'neo'];
+/** 四套主题的定义（默认暖纸手账 TiboSay），选择器里按顺序展示并支持一键直选 */
+const THEMES = ['tibosay', 'neo', 'light', 'dark'];
+const DEFAULT_MARKET_THEME = 'tibosay';
 
 /**
  * 移动端地址栏（theme-color）的底色，跟米表主题走。
- * 面板用的是按系统深浅色自动切的那套 meta，米表默认是奶油色的 neo ——
- * 沿用面板那套，深色系统上会出现「奶油色页面配近黑状态栏」。
+ * 面板用的是按系统深浅色自动切的那套 meta，米表默认是暖奶油纸色的 tibosay ——
+ * 沿用面板那套，深色系统上会出现「暖纸页面配近黑状态栏」。
  */
-const THEME_COLORS = { dark: '#070A0F', light: '#F6F7F9', neo: '#F4EFE3' };
+const THEME_COLORS = { tibosay: '#FFF6E5', neo: '#F4EFE3', light: '#F6F7F9', dark: '#070A0F' };
 const THEME_COLOR_JS = JSON.stringify(THEME_COLORS);
 
+const THEME_ITEMS = [
+  { id: 'tibosay', label: '暖纸手账', meta: 'TiboSay', sw: 'sw-tibo' },
+  { id: 'neo', label: '复古波普', meta: 'Neo', sw: 'sw-neo' },
+  { id: 'light', label: '简约浅色', meta: 'Light', sw: 'sw-light' },
+  { id: 'dark', label: '暗夜深色', meta: 'Dark', sw: 'sw-dark' }
+];
+
 function themeButton() {
-  return '<button type="button" class="themebtn" id="themebtn" aria-label="切换主题（深色 / 浅色 / 米表主题）">' +
-    '<span class="moon">' + icon('moon', 15) + '</span>' +
-    '<span class="sun">' + icon('sun', 15) + '</span>' +
-    '<span class="spark">' + icon('spark', 15) + '</span>' +
-  '</button>';
+  const opts = THEME_ITEMS.map(item =>
+    '<button type="button" class="themeopt" role="menuitemradio" data-theme-pick="' + item.id + '" aria-checked="' + (item.id === DEFAULT_MARKET_THEME ? 'true' : 'false') + '">' +
+      '<span class="sw ' + item.sw + '" aria-hidden="true"></span>' +
+      '<span>' + item.label + '</span>' +
+      '<span class="meta">' + item.meta + '</span>' +
+      '<span class="chk" aria-hidden="true">' + icon('check', 13) + '</span>' +
+    '</button>'
+  ).join('');
+
+  return '<div class="themepick" id="themepick">' +
+    '<button type="button" class="themebtn" id="themebtn" aria-haspopup="menu" aria-expanded="false" aria-controls="thememenu" aria-label="选择主题">' +
+      '<span class="ico book">' + icon('book', 14) + '</span>' +
+      '<span class="ico spark">' + icon('spark', 14) + '</span>' +
+      '<span class="ico sun">' + icon('sun', 14) + '</span>' +
+      '<span class="ico moon">' + icon('moon', 14) + '</span>' +
+      '<span>主题</span>' +
+      '<span class="caret" aria-hidden="true">▾</span>' +
+    '</button>' +
+    '<div class="thememenu" id="thememenu" role="menu" aria-label="切换页面主题" hidden>' + opts + '</div>' +
+  '</div>';
 }
 
 /**
  * 首屏定主题，必须在 <head> 里跑，否则会先看到一帧服务端渲染的主题再跳。
  *
- * 顺序：米表自己的键 → 面板共用的键 → 默认 neo。
- * 米表用**自己的**存储键 `dsmc-market-theme`：面板只有深/浅两套 CSS，
+ * 顺序：米表自己的键 → 面板共用的键 → 默认 tibosay（暖纸手账）。
+ * 米表用**自己的**存储键 `dsmc-market-theme`：面板不包含 neo，
  * 把 neo 写进共用的 `dsmc-theme` 会让后台拿到一个没有变量的主题，整页塌掉。
- * 回落到 `dsmc-theme` 是为了让升级上来的老用户保持自己选过的明暗。
+ * 回落到 `dsmc-theme` 是为了让已在后台选过主题的用户保持一致观感。
  */
 function themeBootScript() {
-  return '<script>try{var t=localStorage.getItem("dsmc-market-theme")||localStorage.getItem("dsmc-theme")||"neo";' +
-    'var c=' + THEME_COLOR_JS + ';if(!c[t])t="neo";' +
+  return '<script>try{var t=localStorage.getItem("dsmc-market-theme")||localStorage.getItem("dsmc-theme")||"tibosay";' +
+    'var c=' + THEME_COLOR_JS + ';if(!c[t])t="tibosay";' +
     'document.documentElement.dataset.theme=t;' +
     'var m=document.querySelector("meta[name=theme-color]");' +
-    'if(m&&c[t])m.setAttribute("content",c[t]);}catch(e){}</script>';
+    'if(m&&c[t])m.setAttribute("content",c[t]);' +
+    'var cs=document.querySelector("meta[name=color-scheme]");' +
+    'if(cs)cs.setAttribute("content",t==="dark"?"dark":"light");}catch(e){}</script>';
 }
 
 function themeToggleScript() {
-  return 'var root=document.documentElement,btn=document.getElementById("themebtn");' +
+  return 'var root=document.documentElement,pick=document.getElementById("themepick"),btn=document.getElementById("themebtn"),menu=document.getElementById("thememenu");' +
     'var order=' + JSON.stringify(THEMES) + ',colors=' + THEME_COLOR_JS + ';' +
-    'var meta=document.querySelector("meta[name=theme-color]");' +
-    'if(btn)btn.addEventListener("click",function(){' +
-      'var i=order.indexOf(root.dataset.theme);' +
-      'var t=order[(i+1)%order.length];' +
-      'root.dataset.theme=t;' +
+    'var meta=document.querySelector("meta[name=theme-color]"),csMeta=document.querySelector("meta[name=color-scheme]");' +
+    'function syncThemeUi(t){if(!colors[t])t="tibosay";root.dataset.theme=t;' +
       'if(meta&&colors[t])meta.setAttribute("content",colors[t]);' +
-      'try{localStorage.setItem("dsmc-market-theme",t);}catch(e){}});';
+      'if(csMeta)csMeta.setAttribute("content",t==="dark"?"dark":"light");' +
+      'if(menu)Array.prototype.forEach.call(menu.querySelectorAll("[data-theme-pick]"),function(o){' +
+        'o.setAttribute("aria-checked",String(o.getAttribute("data-theme-pick")===t));});}' +
+    'function closeMenu(){if(menu)menu.hidden=true;if(btn)btn.setAttribute("aria-expanded","false");}' +
+    'syncThemeUi(root.dataset.theme||"tibosay");' +
+    'if(btn&&menu){btn.addEventListener("click",function(e){e.stopPropagation();var open=menu.hidden;menu.hidden=!open;btn.setAttribute("aria-expanded",String(open));});' +
+      'menu.addEventListener("click",function(e){var o=e.target.closest("[data-theme-pick]");if(!o)return;' +
+        'var t=o.getAttribute("data-theme-pick");syncThemeUi(t);closeMenu();' +
+        'try{localStorage.setItem("dsmc-market-theme",t);}catch(err){}});' +
+      'document.addEventListener("click",function(e){if(pick&&!pick.contains(e.target))closeMenu();});' +
+      'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMenu();});}' +
+    'window.addEventListener("storage",function(e){if(e.key==="dsmc-market-theme"&&e.newValue&&colors[e.newValue])syncThemeUi(e.newValue);});';
 }
 
 function qrOverlay() {
@@ -505,17 +650,17 @@ function qrOverlay() {
 }
 
 function pageShell({ project, version, title, body, extraCss }) {
-  // 服务端也直接渲染成 neo：禁用 JS 或脚本被拦时看到的就是默认主题，
+  // 服务端直接渲染成 tibosay（暖纸手账）：禁用 JS 或脚本被拦时看到的就是默认主题，
   // 而不是先白/黑一帧再跳（脚本只负责按 localStorage 覆盖）
-  return '<!DOCTYPE html>\n<html lang="zh-CN" data-theme="neo">\n<head>\n' +
+  return '<!DOCTYPE html>\n<html lang="zh-CN" data-theme="tibosay">\n<head>\n' +
     '<meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
     '<meta name="color-scheme" content="light dark">\n' +
     '<meta name="description" content="' + esc(project.DESCRIPTION || '') + '">\n' +
     '<title>' + esc(title) + '</title>\n' +
     FAVICON_LINK +
-    '<meta name="theme-color" content="' + THEME_COLORS.neo + '">\n' +
-    // 主题在 <head> 里就定下来，避免选过浅色的用户先看到一帧奶油色
+    '<meta name="theme-color" content="' + THEME_COLORS.tibosay + '">\n' +
+    // 主题在 <head> 里就定下来，避免选过其他主题的用户先看到一帧默认暖纸色
     themeBootScript() + '\n' +
     '<style>' + MARKET_CSS + FOOTER_CSS + (extraCss || '') + '</style>\n' +
     '</head>\n<body>\n' + body + '\n</body>\n</html>';
