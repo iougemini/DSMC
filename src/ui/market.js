@@ -49,11 +49,11 @@ a{color:inherit;text-decoration:none}
 .mbrand .mark{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;
 background:linear-gradient(180deg,#5F9BFF,#2F6BE8);color:#fff;flex:none}
 .mbrand b{font-size:22px;font-weight:650;letter-spacing:.2px}
-/* 右内边距是给右上角主题选择按钮留的位置：按钮落在卡片内侧右上角，
-   标题右对齐后会一路顶到容器右边缘，不让出这 88px 就会被按钮压住。
-   视口足够宽时按钮改贴视口角（见下方 @media），那时标题不再让位，
+/* 右内边距是给右上角「主题 + 日/夜」双按钮留的位置：按钮落在卡片内侧右上角，
+   标题右对齐后会一路顶到容器右边缘，不让出这 126px 就会被按钮压住。
+   视口足够宽时选择器改贴视口角（见下方 @media），那时标题不再让位，
    右边缘就能和下面那排联系方式、和「查看域名详情」严格对齐 */
-.mhtext{flex:1 1 260px;min-width:0;text-align:right;padding-right:88px}
+.mhtext{flex:1 1 260px;min-width:0;text-align:right;padding-right:126px}
 .mhead h1{margin:0;font-size:26px;line-height:1.25;letter-spacing:-.4px;font-weight:650}
 .mhead .intro{margin:4px 0 0;color:var(--text-2);font-size:13.5px;line-height:1.55}
 
@@ -68,24 +68,26 @@ button.contact{cursor:pointer}
 .contact.login{flex:none;margin-left:auto;color:var(--accent-2);background:rgba(95,155,255,.12);border-color:rgba(95,155,255,.45);font-weight:500}
 .contact.login:hover{color:var(--text);background:rgba(95,155,255,.22);border-color:rgba(95,155,255,.75)}
 
-/* 显式主题选择器。默认落在头部卡片的右上角内侧（absolute，定位基准是 .mhead）——
-   fixed 贴视口时，视口一旦窄到卡片顶到边，按钮就会压断描边。
-   只有视口宽到卡片和视口右缘之间空出足够空间（≥1280px）才改 fixed 贴角，
-   那时它离卡片足够远，标题也就不必再让位 */
-.themepick{position:absolute;top:10px;right:10px;z-index:45}
-.themebtn{height:34px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;
+/* 显式双维主题控件（3 套风格下拉 + 1 键日夜切换）。
+   默认落在头部卡片右上角内侧（absolute，定位基准是 .mhead），
+   视口足够宽（≥1340px）时贴视口角，避免窄屏压断描边 */
+.themepick{position:absolute;top:10px;right:10px;z-index:45;display:inline-flex;align-items:center;gap:6px}
+.themebtn,.modebtn{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
 border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;
 font:inherit;font-size:12.5px;font-weight:550;line-height:1;
 transition:color .16s,border-color .16s,background .16s,transform .14s,box-shadow .14s}
-.themebtn:hover{color:var(--text);border-color:rgba(95,155,255,.45)}
-.themebtn .ico{display:none;flex:none}
-.themebtn .ico.moon{display:inline-flex}
-[data-theme="light"] .themebtn .ico.sun{display:inline-flex}
-[data-theme="light"] .themebtn .ico.moon{display:none}
-[data-theme="neo"] .themebtn .ico.spark{display:inline-flex}
-[data-theme="neo"] .themebtn .ico.moon{display:none}
-[data-theme="tibosay"] .themebtn .ico.book{display:inline-flex}
-[data-theme="tibosay"] .themebtn .ico.moon{display:none}
+.themebtn{padding:0 11px}
+.modebtn{width:34px;padding:0;flex:none}
+.themebtn:hover,.modebtn:hover{color:var(--text);border-color:rgba(95,155,255,.45)}
+.themebtn .ico,.modebtn .ico{display:none;flex:none}
+.themebtn .ico.book{display:inline-flex}
+[data-style="neo"] .themebtn .ico.spark{display:inline-flex}
+[data-style="neo"] .themebtn .ico.book{display:none}
+[data-style="modern"] .themebtn .ico.layers{display:inline-flex}
+[data-style="modern"] .themebtn .ico.book{display:none}
+.modebtn .ico.sun{display:inline-flex}
+[data-theme="dark"] .modebtn .ico.moon{display:inline-flex}
+[data-theme="dark"] .modebtn .ico.sun{display:none}
 .themebtn .caret{font-size:10px;opacity:.7;transition:transform .16s}
 .themebtn[aria-expanded="true"] .caret{transform:rotate(180deg)}
 
@@ -101,16 +103,15 @@ transition:background .14s,color .14s}
 .themeopt .sw{width:16px;height:16px;border-radius:50%;flex:none;border:1.5px solid rgba(128,128,128,.38);position:relative;overflow:hidden}
 .themeopt .sw-tibo{background:linear-gradient(135deg,#FFF6E5 52%,#FFD84D 52%);border-color:#604F3E}
 .themeopt .sw-neo{background:linear-gradient(135deg,#F4EFE3 52%,#6F52EB 52%);border-color:#141210}
-.themeopt .sw-light{background:linear-gradient(135deg,#FFFFFF 52%,#2F6BE8 52%);border-color:#CBD5E1}
-.themeopt .sw-dark{background:linear-gradient(135deg,#0E131B 52%,#5F9BFF 52%);border-color:#334155}
+.themeopt .sw-modern{background:linear-gradient(135deg,#FFFFFF 52%,#2F6BE8 52%);border-color:#94A3B8}
 .themeopt .meta{margin-left:auto;padding-left:6px;font-size:10.5px;color:var(--text-3);font-weight:500}
 .themeopt .chk{display:inline-flex;width:13px;flex:none;visibility:hidden;color:var(--accent)}
 .themeopt[aria-checked="true"] .chk{visibility:visible}
 
-/* 卡片最宽 1120px 居中，视口 1280px 以上时卡片右缘离视口右缘有足够空当，
-   选择器贴视口角不会碰到卡片。这时把标题让出的 88px 收回来，
+/* 卡片最宽 1120px 居中，视口 1340px 以上时卡片右缘离视口右缘有足够空当，
+   双控件贴视口角不会碰到卡片。这时把标题让出的 126px 收回来，
    标题 / 介绍 / 联系方式 / 查看域名详情四条右边缘就落在同一条竖线上 */
-@media (min-width:1280px){
+@media (min-width:1340px){
   .themepick{position:fixed;top:16px;right:16px}
   .mhtext{padding-right:0}
 }
@@ -170,198 +171,210 @@ box-shadow:var(--shadow);text-align:center;max-width:min(300px,86vw)}
 .qrcard .qrid b{color:var(--text)}
 
 /* ────────────────────────────────────────────────────────────
-   第三套主题：neo（奶油底 + 黑描边 + 硬投影 + 荧光笔 + 多彩点缀）
-   灵感是 ip.fs.kg 那种"印刷品"观感：没有柔和阴影、没有半透明，
-   所有边界都是 1.5–2px 实线，投影是硬偏移的纯色块。
-   变量先落一遍，细节再逐条覆盖 —— 只改变量做不出硬投影和描边。
-
-   颜色策略：黑描边是骨架，颜色只做"贴纸"——面积小、饱和度中等偏上，
-   靠数量出活泼感。所以徽标、分类、胶囊、按钮各占一种色，卡片本身仍是奶油色；
-   如果反过来给卡片上色，一屏十几张就会变成调色盘。
+   主题二：复古波普（neo · 奶油/深墨底 + 2px 硬描边 + 硬投影 + 荧光笔 + 多彩贴纸）
+   白天与黑夜两套完整色板，保持印刷品与波普撞色张力
    ──────────────────────────────────────────────────────────── */
-[data-theme="neo"]{--bg:#F4EFE3;--surface:#FFFCF3;--surface-2:#F7F1E3;--border:#141210;
+[data-style="neo"]{--bg:#F4EFE3;--surface:#FFFCF3;--surface-2:#F7F1E3;--border:#141210;
 --text:#141210;--text-2:#4C463C;--text-3:#5E574B;--accent:#6B4EE6;--accent-2:#141210;
 --ok:#1F9D55;--warn:#C2410C;--radius:14px;--shadow:4px 4px 0 #141210;
---grid:transparent;--glow:transparent;--hl:#F7E85B;--edge:#141210;
+--grid:transparent;--glow:transparent;--hl:#F7E85B;--hl-ink:#141210;--edge:#141210;--neo-sh:#141210;
 --lime:#C8F169;--sky:#8FD8F2;--pink:#FFA9C9;--sand:#FFD166;--lilac:#C3B4FF;--mint:#7FE3B0;
---panel:#EDE6FF}
-/* 背景换成点阵：原先是"柔光 + 网格 + 中段渐隐"，那套在浅色奶油底上
-   会糊成一片脏色。点阵用 1px 圆点 + 13% 不透明度，远看是纸的纹理 */
-[data-theme="neo"] body::before{background:radial-gradient(var(--edge) 1px,transparent 1.4px) 0 0/16px 16px;
+--panel:#EDE6FF;color-scheme:light}
+[data-style="neo"][data-theme="dark"]{--bg:#131118;--surface:#1E1B26;--surface-2:#272334;--border:#E9E1CF;
+--text:#F6F1E4;--text-2:#C7BEAE;--text-3:#A59C8D;--accent:#8B6EFF;--accent-2:#F7E85B;
+--ok:#4ADE80;--warn:#FBBF24;--shadow:4px 4px 0 #7C5CFF;
+--hl:#4B3399;--hl-ink:#FFFDF5;--edge:#E9E1CF;--neo-sh:#7C5CFF;
+--panel:#251E3B;color-scheme:dark}
+[data-style="neo"] body::before{background:radial-gradient(var(--edge) 1px,transparent 1.4px) 0 0/16px 16px;
 opacity:.13;-webkit-mask-image:none;mask-image:none}
+[data-style="neo"][data-theme="dark"] body::before{opacity:.18}
 
-[data-theme="neo"] .mhead{background:var(--surface);border:2px solid var(--edge);border-radius:16px;
-box-shadow:5px 5px 0 var(--edge);padding:18px 22px 16px;margin-bottom:20px}
-[data-theme="neo"] .mbrand .mark{background:var(--accent);color:#fff;border:2px solid var(--edge);
-border-radius:12px;box-shadow:3px 3px 0 var(--edge)}
-[data-theme="neo"] .mbrand b{font-size:23px;font-weight:800;letter-spacing:-.6px}
-/* 标题做成荧光笔划过的样子：display:inline + box-decoration-break 才能让
-   长标题换行时每一行都带上高亮，用 background 铺在块级元素上只会盖住整块 */
-[data-theme="neo"] .mhead h1{display:inline;font-size:27px;font-weight:800;letter-spacing:-.7px;
+[data-style="neo"] .mhead{background:var(--surface);border:2px solid var(--edge);border-radius:16px;
+box-shadow:5px 5px 0 var(--neo-sh);padding:18px 22px 16px;margin-bottom:20px}
+[data-style="neo"] .mbrand .mark{background:var(--accent);color:#fff;border:2px solid var(--edge);
+border-radius:12px;box-shadow:3px 3px 0 var(--neo-sh)}
+[data-style="neo"] .mbrand b{font-size:23px;font-weight:800;letter-spacing:-.6px}
+[data-style="neo"] .mhead h1{display:inline;font-size:27px;font-weight:800;letter-spacing:-.7px;color:var(--hl-ink);
 background:linear-gradient(transparent 16%,var(--hl) 16%,var(--hl) 92%,transparent 92%);
-box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 3px}
-[data-theme="neo"] .mhead .intro{margin-top:7px;font-size:13px;color:var(--text-2)}
+box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 4px}
+[data-style="neo"] .mhead .intro{margin-top:7px;font-size:13px;color:var(--text-2)}
 
-/* 卡片内边距比原版宽，一排胶囊加登录按钮差 50px 放不下，会多占一行。
-   字号收 0.5px、内边距收 2px 正好补回来；用户配更多链接时仍然会换行，
-   那时登录按钮独占一行靠右，也是能看的 */
-[data-theme="neo"] .contact{border:1.5px solid var(--edge);background:var(--surface);color:var(--text-2);
-box-shadow:2px 2px 0 var(--edge);font-weight:500;font-size:12px;padding:0 9px}
-/* 四个固定联系方式各给一层浅色底：一眼能分出"这是微信、那是邮箱"，
-   比四个一模一样的白胶囊好扫。底色都压得很浅，黑描边仍然压得住 */
-[data-theme="neo"] .contact[data-kind="wechat"]{background:#DDF7C6}
-[data-theme="neo"] .contact[data-kind="mail"]{background:#D9EBFF}
-[data-theme="neo"] .contact[data-kind="telegram"]{background:#D3F0FA}
-[data-theme="neo"] .contact[data-kind="community"]{background:#E8DDFF}
-/* 自定义链接统一一层沙黄底，不跟着编号换色：四条固定联系方式已经各占一色，
-   再让每条链接一个颜色，一排十颗胶囊会吵成一团。同色反而说明"这几个是同一类" */
-[data-theme="neo"] .contact[data-kind="nav"]{background:#FFECAE}
-[data-theme="neo"] .contact:hover{background:var(--hl);color:var(--text);border-color:var(--edge);
-transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--edge)}
-[data-theme="neo"] .contact b{color:var(--text);font-weight:700}
-/* 「查看域名详情」做成实心紫胶囊：参考站里最重的那个按钮是紫底白字的，
-   黑色留给文字和描边，主按钮再黑下去整页就没有"行动点"了 */
-[data-theme="neo"] .contact.login{background:var(--accent);color:#fff;border-color:var(--edge)}
-[data-theme="neo"] .contact.login:hover{background:#5A3ED6;color:#fff;box-shadow:3px 3px 0 var(--edge)}
+[data-style="neo"] .contact{border:1.5px solid var(--edge);background:var(--surface);color:var(--text-2);
+box-shadow:2px 2px 0 var(--neo-sh);font-weight:500;font-size:12px;padding:0 9px}
+[data-style="neo"] .contact[data-kind="wechat"]{background:#DDF7C6}
+[data-style="neo"] .contact[data-kind="mail"]{background:#D9EBFF}
+[data-style="neo"] .contact[data-kind="telegram"]{background:#D3F0FA}
+[data-style="neo"] .contact[data-kind="community"]{background:#E8DDFF}
+[data-style="neo"] .contact[data-kind="nav"]{background:#FFECAE}
+[data-style="neo"][data-theme="dark"] .contact{color:var(--text)}
+[data-style="neo"][data-theme="dark"] .contact[data-kind="wechat"]{background:#1E3321}
+[data-style="neo"][data-theme="dark"] .contact[data-kind="mail"]{background:#1A2B45}
+[data-style="neo"][data-theme="dark"] .contact[data-kind="telegram"]{background:#17303E}
+[data-style="neo"][data-theme="dark"] .contact[data-kind="community"]{background:#2C214A}
+[data-style="neo"][data-theme="dark"] .contact[data-kind="nav"]{background:#342A16}
+[data-style="neo"] .contact:hover{background:var(--hl);color:var(--hl-ink);border-color:var(--edge);
+transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--neo-sh)}
+[data-style="neo"] .contact b{color:var(--text);font-weight:700}
+[data-style="neo"] .contact:hover b{color:var(--hl-ink)}
+[data-style="neo"] .contact.login{background:var(--accent);color:#fff;border-color:var(--edge);font-weight:700}
+[data-style="neo"] .contact.login:hover{background:#5A3ED6;color:#fff;box-shadow:3px 3px 0 var(--neo-sh)}
+[data-style="neo"][data-theme="dark"] .contact.login{background:#F7E85B;color:#141210;border-color:var(--edge)}
+[data-style="neo"][data-theme="dark"] .contact.login:hover{background:#C8F169;color:#141210}
 
-[data-theme="neo"] .themebtn{border:2px solid var(--edge);background:var(--surface);color:var(--edge);
-border-radius:10px;box-shadow:3px 3px 0 var(--edge)}
-[data-theme="neo"] .themebtn:hover{background:var(--hl);border-color:var(--edge)}
-[data-theme="neo"] .thememenu{border:2px solid var(--edge);border-radius:14px;background:var(--surface);box-shadow:4px 4px 0 var(--edge)}
-[data-theme="neo"] .themeopt[aria-checked="true"]{background:var(--hl);color:var(--edge)}
-[data-theme="neo"] .themeopt:hover{background:var(--surface-2);color:var(--edge)}
+[data-style="neo"] .themebtn,[data-style="neo"] .modebtn{border:2px solid var(--edge);background:var(--surface);color:var(--text);
+border-radius:10px;box-shadow:3px 3px 0 var(--neo-sh)}
+[data-style="neo"] .themebtn:hover,[data-style="neo"] .modebtn:hover{background:var(--hl);color:var(--hl-ink);border-color:var(--edge)}
+[data-style="neo"] .thememenu{border:2px solid var(--edge);border-radius:14px;background:var(--surface);box-shadow:4px 4px 0 var(--neo-sh)}
+[data-style="neo"] .themeopt[aria-checked="true"]{background:var(--hl);color:var(--hl-ink)}
+[data-style="neo"] .themeopt[aria-checked="true"] .meta,[data-style="neo"] .themeopt[aria-checked="true"] .chk{color:var(--hl-ink)}
+[data-style="neo"] .themeopt:hover{background:var(--surface-2);color:var(--text)}
 
-[data-theme="neo"] .mblock-head h2{font-weight:800;letter-spacing:0}
-[data-theme="neo"] .mblock-head h2::before{content:'';display:inline-block;width:10px;height:10px;
+[data-style="neo"] .mblock-head h2{font-weight:800;letter-spacing:0}
+[data-style="neo"] .mblock-head h2::before{content:'';display:inline-block;width:10px;height:10px;
 margin-right:8px;border:1.5px solid var(--edge);border-radius:3px;background:var(--lime)}
-[data-theme="neo"] .mblock-head .mcount{font-weight:600;color:var(--text-3)}
-/* 精品区整块铺淡紫，是整页面积最大的一处颜色 —— 参考站的右栏就是一块紫。
-   卡片在里面仍然是奶油色，对比之下"挑出来的"这件事一眼就能看到 */
-[data-theme="neo"] .mblock-featured{background:var(--panel);border:2px solid var(--edge);
-border-radius:18px;box-shadow:5px 5px 0 var(--edge);padding:16px 16px 12px;margin-bottom:26px}
-[data-theme="neo"] .mblock-featured .mblock-head h2::before{background:var(--accent)}
-[data-theme="neo"] .mblock-featured .mgrid{gap:14px}
+[data-style="neo"] .mblock-head .mcount{font-weight:600;color:var(--text-3)}
+[data-style="neo"] .mblock-featured{background:var(--panel);border:2px solid var(--edge);
+border-radius:18px;box-shadow:5px 5px 0 var(--neo-sh);padding:16px 16px 12px;margin-bottom:26px}
+[data-style="neo"] .mblock-featured .mblock-head h2::before{background:var(--accent)}
+[data-style="neo"] .mblock-featured .mgrid{gap:14px}
 
-[data-theme="neo"] .mfilter{border:1.5px solid var(--edge);background:var(--surface);color:var(--text-2);
-box-shadow:2px 2px 0 var(--edge);font-weight:600}
-[data-theme="neo"] .mfilter:hover{background:var(--hl);color:var(--text)}
-/* 选中的筛选用柠檬绿而不是黑：黑色已经是描边和正文的颜色，
-   再拿它当选中态，一排按钮里看不出哪个是当前的 */
-[data-theme="neo"] .mfilter.on{background:var(--lime);color:var(--edge);box-shadow:2px 2px 0 var(--edge)}
+[data-style="neo"] .mfilter{border:1.5px solid var(--edge);background:var(--surface);color:var(--text-2);
+box-shadow:2px 2px 0 var(--neo-sh);font-weight:600}
+[data-style="neo"] .mfilter:hover{background:var(--hl);color:var(--hl-ink)}
+[data-style="neo"] .mfilter.on{background:var(--lime);color:#141210;box-shadow:2px 2px 0 var(--neo-sh)}
 
-[data-theme="neo"] .mcard{border:2px solid var(--edge);border-radius:14px;background:var(--surface);
-box-shadow:4px 4px 0 var(--edge);transform:none}
-[data-theme="neo"] .mcard:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--edge);border-color:var(--edge)}
-[data-theme="neo"] .badge{background:var(--lime);color:var(--edge);border:1.5px solid var(--edge);
+[data-style="neo"] .mcard{border:2px solid var(--edge);border-radius:14px;background:var(--surface);
+box-shadow:4px 4px 0 var(--neo-sh);transform:none}
+[data-style="neo"] .mcard:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--neo-sh);border-color:var(--edge)}
+[data-style="neo"] .badge{background:var(--lime);color:#141210;border:1.5px solid var(--edge);
 border-radius:6px;font-weight:700}
-/* 分类标签按分类名散列到 5 种色（见 toneOf）：同一个分类全页同色，
-   不同分类彼此区分。黑色描边保证再浅的底也不会糊进卡片背景 */
-[data-theme="neo"] .cat{border:1.5px solid var(--edge);background:transparent;color:var(--edge);font-weight:600}
-[data-theme="neo"] .cat[data-tone="0"]{background:var(--lime)}
-[data-theme="neo"] .cat[data-tone="1"]{background:var(--sky)}
-[data-theme="neo"] .cat[data-tone="2"]{background:var(--pink)}
-[data-theme="neo"] .cat[data-tone="3"]{background:var(--sand)}
-[data-theme="neo"] .cat[data-tone="4"]{background:var(--lilac)}
-[data-theme="neo"] .mname{font-size:21px;font-weight:800;letter-spacing:-.6px}
-[data-theme="neo"] .mname span{color:var(--text-3);font-weight:600}
-[data-theme="neo"] .mdesc{color:var(--text-2);font-size:12.5px}
-[data-theme="neo"] .mmeta dt{font-size:10px;letter-spacing:.09em;text-transform:uppercase}
-[data-theme="neo"] .mmeta dd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;color:var(--text-2)}
-[data-theme="neo"] .mfoot{border-top:1.5px solid rgba(20,18,16,.18)}
-/* 价格用荧光笔划一道，而不是加边框：每张卡都套个黄框太吵，
-   划一道既醒目又只占一行文字的高度 */
-[data-theme="neo"] .price{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-font-weight:800;letter-spacing:-.3px;padding:0 2px;
+[data-style="neo"] .cat{border:1.5px solid var(--edge);background:transparent;color:#141210;font-weight:600}
+[data-style="neo"] .cat[data-tone="0"]{background:var(--lime)}
+[data-style="neo"] .cat[data-tone="1"]{background:var(--sky)}
+[data-style="neo"] .cat[data-tone="2"]{background:var(--pink)}
+[data-style="neo"] .cat[data-tone="3"]{background:var(--sand)}
+[data-style="neo"] .cat[data-tone="4"]{background:var(--lilac)}
+[data-style="neo"] .mname{font-size:21px;font-weight:800;letter-spacing:-.6px}
+[data-style="neo"] .mname span{color:var(--text-3);font-weight:600}
+[data-style="neo"] .mdesc{color:var(--text-2);font-size:12.5px}
+[data-style="neo"] .mmeta dt{font-size:10px;letter-spacing:.09em;text-transform:uppercase}
+[data-style="neo"] .mmeta dd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;color:var(--text-2)}
+[data-style="neo"] .mfoot{border-top:1.5px solid rgba(20,18,16,.18)}
+[data-style="neo"][data-theme="dark"] .mfoot{border-top:1.5px solid rgba(233,225,207,.2)}
+[data-style="neo"] .price{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--hl-ink);
+font-weight:800;letter-spacing:-.3px;padding:0 3px;
 background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transparent 94%)}
-[data-theme="neo"] .price.inquire{background:none;font-weight:600;color:var(--accent)}
+[data-style="neo"] .price.inquire{background:none;font-weight:600;color:var(--accent)}
+[data-style="neo"][data-theme="dark"] .price.inquire{color:#C8B6FF}
 
-[data-theme="neo"] .mempty{border:2px dashed var(--edge);background:var(--surface)}
-[data-theme="neo"] .mempty .ico{border:1.5px solid var(--edge);background:var(--hl);color:var(--edge);border-radius:10px}
-[data-theme="neo"] .qrbox{background:rgba(20,18,16,.5)}
-[data-theme="neo"] .qrcard{border:2px solid var(--edge);border-radius:16px;box-shadow:6px 6px 0 var(--edge)}
+[data-style="neo"] .mempty{border:2px dashed var(--edge);background:var(--surface)}
+[data-style="neo"] .mempty .ico{border:1.5px solid var(--edge);background:var(--hl);color:var(--hl-ink);border-radius:10px}
+[data-style="neo"] .qrbox{background:rgba(20,18,16,.58)}
+[data-style="neo"] .qrcard{border:2px solid var(--edge);border-radius:16px;box-shadow:6px 6px 0 var(--neo-sh)}
 
-/* ── 暖纸手账主题（TiboSay · Warm Paper + Soft Neo-Brutalism）───────────
-   暖奶油纸底 + 暖米白卡片 + 浅暖黄便签 + 棕墨软描边与虚线分割 + 日黄按压主按钮，
-   还原 aff-nav 的 TiboSay 风格，全自包含零外部字体 CDN 依赖 */
-[data-theme="tibosay"]{--bg:#FFF6E5;--surface:#FFFDF7;--surface-2:#F7EBD4;--border:rgba(79,56,29,.28);
+/* ── 主题一：暖纸手账（TiboSay · Warm Paper + Soft Neo-Brutalism，全站默认）───
+   白天：暖奶油纸底 + 暖米白卡片 + 浅暖黄便签 + 棕墨软描边与虚线 + 日黄按压主按钮
+   黑夜：复刻 aff-nav 原版 TiboSay Dark（暖炭棕底 + 暖深棕卡 + 羊皮纸字 + 暖金黄按钮） */
+[data-style="tibosay"]{--bg:#FFF6E5;--surface:#FFFDF7;--surface-2:#F7EBD4;--border:rgba(79,56,29,.28);
 --text:#26201A;--text-2:#5C5347;--text-3:#6B5F4F;--accent:#FF5C2B;--accent-2:#B13D17;
 --ok:#2B7A4B;--warn:#B13D17;--radius:14px;
 --shadow:2px 3px 0 rgba(66,48,31,.68),0 6px 14px rgba(68,49,24,.07);
---tb-watch:#FFF0BD;--tb-sun:#FFD84D;--tb-sun-h:#FFE070;--tb-rose:#FFB9CC;--tb-mint:#B9E6A6;--tb-sky:#A5DCFF;
---tb-ink:#604F3E;--tb-soft:rgba(79,56,29,.18);
+--tb-watch:#FFF0BD;--tb-sun:#FFD84D;--tb-sun-h:#FFE070;--tb-ink:#604F3E;--tb-soft:rgba(79,56,29,.18);
 --tb-sm:1px 2px 0 rgba(66,48,31,.68);
 --tb-card-sh:0 2px 0 rgba(68,49,24,.08),0 4px 10px rgba(68,49,24,.05);
 --tb-float:2px 3px 0 rgba(66,48,31,.68),0 12px 28px rgba(68,49,24,.16);
+--tb-dot:rgba(96,79,62,.16);--tb-on-sun:#26201A;
 --grid:transparent;--glow:transparent;color-scheme:light}
-[data-theme="tibosay"] body{font-family:"SF Pro Rounded","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",sans-serif}
-[data-theme="tibosay"] body::before{background:radial-gradient(rgba(96,79,62,.16) 1px,transparent 1.3px) 0 0/18px 18px;
+[data-style="tibosay"][data-theme="dark"]{--bg:#17130F;--surface:#231E19;--surface-2:#2C251E;--border:hsla(35,81%,83%,.23);
+--text:#F3E9D8;--text-2:#B9AD9B;--text-3:#A69987;--accent:#FF6E40;--accent-2:#FF956F;
+--ok:#6EB578;--warn:#E5B548;
+--shadow:2px 3px 0 rgba(8,6,4,.78),0 6px 14px rgba(0,0,0,.24);
+--tb-watch:#382C18;--tb-sun:#D9A738;--tb-sun-h:#E5B548;--tb-ink:#6E5C4B;--tb-soft:hsla(35,81%,83%,.15);
+--tb-sm:1px 2px 0 rgba(8,6,4,.78);
+--tb-card-sh:0 2px 0 rgba(0,0,0,.24),0 4px 10px rgba(0,0,0,.16);
+--tb-float:2px 3px 0 rgba(8,6,4,.8),0 12px 28px rgba(0,0,0,.36);
+--tb-dot:rgba(243,233,216,.12);--tb-on-sun:#17130F;
+color-scheme:dark}
+[data-style="tibosay"] body{font-family:"SF Pro Rounded","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",sans-serif}
+[data-style="tibosay"] body::before{background:radial-gradient(var(--tb-dot) 1px,transparent 1.3px) 0 0/18px 18px;
 opacity:.75;-webkit-mask-image:none;mask-image:none}
-[data-theme="tibosay"] .mhead{background:var(--surface);border:1.5px solid var(--tb-ink);border-radius:16px;
+[data-style="tibosay"] .mhead{background:var(--surface);border:1.5px solid var(--tb-ink);border-radius:16px;
 box-shadow:var(--shadow);padding:18px 22px 16px;margin-bottom:22px}
-[data-theme="tibosay"] .mbrand .mark{background:linear-gradient(160deg,#FF7A45,#FF5C2B);color:#fff;
+[data-style="tibosay"] .mbrand .mark{background:linear-gradient(160deg,#FF7A45,var(--accent));color:#fff;
 border:1.5px solid var(--tb-ink);border-radius:13px;box-shadow:var(--tb-sm)}
-[data-theme="tibosay"] .mbrand b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
-[data-theme="tibosay"] .mhead h1{display:inline;font-size:26px;font-weight:800;letter-spacing:-.02em;
+[data-style="tibosay"] .mbrand b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+[data-style="tibosay"] .mhead h1{display:inline;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--text);
 background:linear-gradient(transparent 58%,var(--tb-watch) 58%,var(--tb-watch) 96%,transparent 96%);
 box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 4px}
-[data-theme="tibosay"] .mhead .intro{margin-top:7px;font-size:13px;color:var(--text-2)}
-[data-theme="tibosay"] .contacts{margin-top:14px;padding-top:13px;border-top:1px dashed var(--tb-soft)}
-[data-theme="tibosay"] .contact{border:1.5px solid var(--tb-ink);border-radius:999px;background:var(--surface);
+[data-style="tibosay"] .mhead .intro{margin-top:7px;font-size:13px;color:var(--text-2)}
+[data-style="tibosay"] .contacts{margin-top:14px;padding-top:13px;border-top:1px dashed var(--tb-soft)}
+[data-style="tibosay"] .contact{border:1.5px solid var(--tb-ink);border-radius:999px;background:var(--surface);
 color:var(--text);box-shadow:var(--tb-sm);font-weight:550;font-size:12px;padding:0 11px;
 transition:transform .14s,box-shadow .14s,background .14s}
-[data-theme="tibosay"] .contact[data-kind="wechat"]{background:#E6F5DB}
-[data-theme="tibosay"] .contact[data-kind="mail"]{background:#DEF0FF}
-[data-theme="tibosay"] .contact[data-kind="telegram"]{background:var(--tb-watch)}
-[data-theme="tibosay"] .contact[data-kind="community"]{background:#FFE1EA}
-[data-theme="tibosay"] .contact[data-kind="nav"]{background:var(--bg)}
-[data-theme="tibosay"] .contact:hover{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);transform:translateY(-1px)}
-[data-theme="tibosay"] .contact:active{transform:translate(1px,2px);box-shadow:none}
-[data-theme="tibosay"] .contact b{color:#26201A;font-weight:700}
-[data-theme="tibosay"] .contact.login{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);font-weight:700}
-[data-theme="tibosay"] .contact.login:hover{background:var(--tb-sun-h);color:#26201A;border-color:var(--tb-ink)}
-[data-theme="tibosay"] .themebtn{border:1.5px solid var(--tb-ink);background:var(--surface);color:var(--text);box-shadow:var(--tb-sm)}
-[data-theme="tibosay"] .themebtn:hover{background:var(--tb-sun);color:#26201A;border-color:var(--tb-ink);transform:translateY(-1px)}
-[data-theme="tibosay"] .themebtn:active{transform:translate(1px,2px);box-shadow:none}
-[data-theme="tibosay"] .thememenu{border:1.5px solid var(--tb-ink);border-radius:14px;background:var(--surface);box-shadow:var(--tb-float)}
-[data-theme="tibosay"] .themeopt{color:var(--text-2);border-radius:10px}
-[data-theme="tibosay"] .themeopt:hover{background:var(--surface-2);color:var(--text)}
-[data-theme="tibosay"] .themeopt[aria-checked="true"]{background:var(--tb-sun);color:#26201A}
-[data-theme="tibosay"] .themeopt[aria-checked="true"] .meta,[data-theme="tibosay"] .themeopt[aria-checked="true"] .chk{color:#26201A}
-[data-theme="tibosay"] .mblock-head h2{font-weight:800;letter-spacing:-.015em;color:var(--text)}
-[data-theme="tibosay"] .mblock-head h2::before{content:'';display:inline-block;width:9px;height:9px;
+[data-style="tibosay"] .contact[data-kind="wechat"]{background:#E6F5DB}
+[data-style="tibosay"] .contact[data-kind="mail"]{background:#DEF0FF}
+[data-style="tibosay"] .contact[data-kind="telegram"]{background:var(--tb-watch)}
+[data-style="tibosay"] .contact[data-kind="community"]{background:#FFE1EA}
+[data-style="tibosay"] .contact[data-kind="nav"]{background:var(--bg)}
+[data-style="tibosay"][data-theme="dark"] .contact[data-kind="wechat"]{background:#243424}
+[data-style="tibosay"][data-theme="dark"] .contact[data-kind="mail"]{background:#1E2E3B}
+[data-style="tibosay"][data-theme="dark"] .contact[data-kind="telegram"]{background:var(--tb-watch)}
+[data-style="tibosay"][data-theme="dark"] .contact[data-kind="community"]{background:#3A242D}
+[data-style="tibosay"][data-theme="dark"] .contact[data-kind="nav"]{background:var(--surface-2)}
+[data-style="tibosay"] .contact:hover{background:var(--tb-sun);color:var(--tb-on-sun);border-color:var(--tb-ink);transform:translateY(-1px)}
+[data-style="tibosay"] .contact:active{transform:translate(1px,2px);box-shadow:none}
+[data-style="tibosay"] .contact b{color:var(--text);font-weight:700}
+[data-style="tibosay"] .contact:hover b{color:var(--tb-on-sun)}
+[data-style="tibosay"] .contact.login{background:var(--tb-sun);color:var(--tb-on-sun);border-color:var(--tb-ink);font-weight:700}
+[data-style="tibosay"] .contact.login:hover{background:var(--tb-sun-h);color:var(--tb-on-sun);border-color:var(--tb-ink)}
+[data-style="tibosay"] .themebtn,[data-style="tibosay"] .modebtn{border:1.5px solid var(--tb-ink);background:var(--surface);color:var(--text);box-shadow:var(--tb-sm)}
+[data-style="tibosay"] .themebtn:hover,[data-style="tibosay"] .modebtn:hover{background:var(--tb-sun);color:var(--tb-on-sun);border-color:var(--tb-ink);transform:translateY(-1px)}
+[data-style="tibosay"] .themebtn:active,[data-style="tibosay"] .modebtn:active{transform:translate(1px,2px);box-shadow:none}
+[data-style="tibosay"] .thememenu{border:1.5px solid var(--tb-ink);border-radius:14px;background:var(--surface);box-shadow:var(--tb-float)}
+[data-style="tibosay"] .themeopt{color:var(--text-2);border-radius:10px}
+[data-style="tibosay"] .themeopt:hover{background:var(--surface-2);color:var(--text)}
+[data-style="tibosay"] .themeopt[aria-checked="true"]{background:var(--tb-sun);color:var(--tb-on-sun)}
+[data-style="tibosay"] .themeopt[aria-checked="true"] .meta,[data-style="tibosay"] .themeopt[aria-checked="true"] .chk{color:var(--tb-on-sun)}
+[data-style="tibosay"] .mblock-head h2{font-weight:800;letter-spacing:-.015em;color:var(--text)}
+[data-style="tibosay"] .mblock-head h2::before{content:'';display:inline-block;width:9px;height:9px;
 margin-right:8px;border:1.5px solid var(--tb-ink);border-radius:3px;background:var(--tb-sun);vertical-align:1px}
-[data-theme="tibosay"] .mblock-head .mcount{font-weight:600;color:var(--text-3)}
-[data-theme="tibosay"] .mblock-featured{background:var(--tb-watch);border:1.5px dashed var(--tb-ink);
+[data-style="tibosay"] .mblock-head .mcount{font-weight:600;color:var(--text-3)}
+[data-style="tibosay"] .mblock-featured{background:var(--tb-watch);border:1.5px dashed var(--tb-ink);
 border-radius:16px;box-shadow:var(--tb-card-sh);padding:16px 16px 14px;margin-bottom:26px}
-[data-theme="tibosay"] .mblock-featured .mblock-head h2::before{background:var(--accent)}
-[data-theme="tibosay"] .mfilters{gap:7px}
-[data-theme="tibosay"] .mfilter{border:1.5px solid var(--border);background:var(--surface);color:var(--text-2);
+[data-style="tibosay"] .mblock-featured .mblock-head h2::before{background:var(--accent)}
+[data-style="tibosay"] .mfilters{gap:7px}
+[data-style="tibosay"] .mfilter{border:1.5px solid var(--border);background:var(--surface);color:var(--text-2);
 box-shadow:var(--tb-card-sh);font-weight:600}
-[data-theme="tibosay"] .mfilter:hover{border-color:var(--tb-ink);background:var(--tb-sun-h);color:#26201A;transform:translateY(-1px)}
-[data-theme="tibosay"] .mfilter.on{background:var(--tb-sun);border-color:var(--tb-ink);color:#26201A;box-shadow:var(--tb-sm)}
-[data-theme="tibosay"] .mcard{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+[data-style="tibosay"] .mfilter:hover{border-color:var(--tb-ink);background:var(--tb-sun-h);color:var(--tb-on-sun);transform:translateY(-1px)}
+[data-style="tibosay"] .mfilter.on{background:var(--tb-sun);border-color:var(--tb-ink);color:var(--tb-on-sun);box-shadow:var(--tb-sm)}
+[data-style="tibosay"] .mcard{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
 box-shadow:var(--tb-card-sh);transition:transform .16s,box-shadow .16s,border-color .16s}
-[data-theme="tibosay"] .mcard:hover{border-color:var(--tb-ink);transform:translate(-1px,-2px);box-shadow:var(--shadow)}
-[data-theme="tibosay"] .mblock-featured .mcard{border:1.5px solid var(--tb-ink);box-shadow:var(--tb-sm)}
-[data-theme="tibosay"] .mblock-featured .mcard:hover{box-shadow:var(--shadow)}
-[data-theme="tibosay"] .badge{background:var(--tb-sun);color:#26201A;border:1px solid var(--tb-ink);border-radius:999px;font-weight:700;padding:1px 8px}
-[data-theme="tibosay"] .cat{border:1px solid var(--border);border-radius:999px;background:var(--bg);color:#26201A;font-weight:600;padding:1px 9px}
-[data-theme="tibosay"] .cat[data-tone="0"]{background:#E6F5DB;border-color:rgba(79,56,29,.28)}
-[data-theme="tibosay"] .cat[data-tone="1"]{background:#DEF0FF;border-color:rgba(79,56,29,.28)}
-[data-theme="tibosay"] .cat[data-tone="2"]{background:#FFE1EA;border-color:rgba(79,56,29,.28)}
-[data-theme="tibosay"] .cat[data-tone="3"]{background:var(--tb-watch);border-color:rgba(79,56,29,.28)}
-[data-theme="tibosay"] .cat[data-tone="4"]{background:#F3E8D2;border-color:rgba(79,56,29,.28)}
-[data-theme="tibosay"] .mname{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
-[data-theme="tibosay"] .mname span{color:var(--text-3);font-weight:600}
-[data-theme="tibosay"] .mfoot{border-top:1px dashed var(--tb-soft);padding-top:10px}
-[data-theme="tibosay"] .price{color:var(--accent-2);font-weight:800;font-size:18px;letter-spacing:-.02em}
-[data-theme="tibosay"] .price.inquire{color:var(--text-2);font-weight:600;font-size:13px}
-[data-theme="tibosay"] .mempty{border:1.5px dashed var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-card-sh)}
-[data-theme="tibosay"] .mempty .ico{background:var(--tb-watch);color:#26201A;border:1.5px solid var(--tb-ink)}
-[data-theme="tibosay"] .site-foot{border-top:1px dashed var(--tb-soft)}
-[data-theme="tibosay"] .site-friendbar{border-bottom:1px dashed var(--tb-soft)}
-[data-theme="tibosay"] .qrbox{background:rgba(23,19,15,.55)}
-[data-theme="tibosay"] .qrcard{border:1.5px solid var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-float)}
+[data-style="tibosay"] .mcard:hover{border-color:var(--tb-ink);transform:translate(-1px,-2px);box-shadow:var(--shadow)}
+[data-style="tibosay"] .mblock-featured .mcard{border:1.5px solid var(--tb-ink);box-shadow:var(--tb-sm)}
+[data-style="tibosay"] .mblock-featured .mcard:hover{box-shadow:var(--shadow)}
+[data-style="tibosay"] .badge{background:var(--tb-sun);color:var(--tb-on-sun);border:1px solid var(--tb-ink);border-radius:999px;font-weight:700;padding:1px 8px}
+[data-style="tibosay"] .cat{border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--text);font-weight:600;padding:1px 9px}
+[data-style="tibosay"] .cat[data-tone="0"]{background:#E6F5DB;border-color:rgba(79,56,29,.28)}
+[data-style="tibosay"] .cat[data-tone="1"]{background:#DEF0FF;border-color:rgba(79,56,29,.28)}
+[data-style="tibosay"] .cat[data-tone="2"]{background:#FFE1EA;border-color:rgba(79,56,29,.28)}
+[data-style="tibosay"] .cat[data-tone="3"]{background:var(--tb-watch);border-color:rgba(79,56,29,.28)}
+[data-style="tibosay"] .cat[data-tone="4"]{background:#F3E8D2;border-color:rgba(79,56,29,.28)}
+[data-style="tibosay"][data-theme="dark"] .cat[data-tone="0"]{background:#243424;border-color:var(--border)}
+[data-style="tibosay"][data-theme="dark"] .cat[data-tone="1"]{background:#1E2E3B;border-color:var(--border)}
+[data-style="tibosay"][data-theme="dark"] .cat[data-tone="2"]{background:#3A242D;border-color:var(--border)}
+[data-style="tibosay"][data-theme="dark"] .cat[data-tone="3"]{background:var(--tb-watch);border-color:var(--border)}
+[data-style="tibosay"][data-theme="dark"] .cat[data-tone="4"]{background:var(--surface-2);border-color:var(--border)}
+[data-style="tibosay"] .mname{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+[data-style="tibosay"] .mname span{color:var(--text-3);font-weight:600}
+[data-style="tibosay"] .mfoot{border-top:1px dashed var(--tb-soft);padding-top:10px}
+[data-style="tibosay"] .price{color:var(--accent-2);font-weight:800;font-size:18px;letter-spacing:-.02em}
+[data-style="tibosay"] .price.inquire{color:var(--text-2);font-weight:600;font-size:13px}
+[data-style="tibosay"] .mempty{border:1.5px dashed var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-card-sh)}
+[data-style="tibosay"] .mempty .ico{background:var(--tb-watch);color:var(--text);border:1.5px solid var(--tb-ink)}
+[data-style="tibosay"] .site-foot{border-top:1px dashed var(--tb-soft)}
+[data-style="tibosay"] .site-friendbar{border-bottom:1px dashed var(--tb-soft)}
+[data-style="tibosay"] .qrbox{background:rgba(23,19,15,.62)}
+[data-style="tibosay"] .qrcard{border:1.5px solid var(--tb-ink);border-radius:16px;background:var(--surface);box-shadow:var(--tb-float)}
 
 @media (max-width:560px){
   .wrap{padding:22px 14px 44px}
@@ -369,24 +382,20 @@ box-shadow:var(--tb-card-sh);transition:transform .16s,box-shadow .16s,border-co
   .mhtext{flex-basis:100%;text-align:left}
   .mhead h1{font-size:21px}
   .themebtn{height:32px;padding:0 10px;font-size:12px}
+  .modebtn{width:32px;height:32px}
   .mgrid{grid-template-columns:1fr;gap:10px}
-  /* 精品区在手机上改横向滑动：它和全部区内容重复，纵向铺开会把页面拉长一倍 */
   .mgrid[data-block="featured"]{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
     margin:0 -14px;padding:2px 14px 6px;-webkit-overflow-scrolling:touch}
   .mgrid[data-block="featured"] .mcard{flex:0 0 76%;scroll-snap-align:start}
   .mgrid[data-block="featured"] .mcard:hover{transform:none}
-  /* 精品区是块带内边距的卡片，横向滑动不能再往视口外出血，否则会溢出面板描边 */
-  [data-theme="neo"] .mblock-featured,[data-theme="tibosay"] .mblock-featured{padding:14px 12px 2px;margin-bottom:22px}
-  [data-theme="neo"] .mblock-featured .mgrid[data-block="featured"],[data-theme="tibosay"] .mblock-featured .mgrid[data-block="featured"]{margin:0;padding:2px 0 8px}
-  [data-theme="tibosay"] .mhead{padding:14px 14px 12px}
+  [data-style="neo"] .mblock-featured,[data-style="tibosay"] .mblock-featured{padding:14px 12px 2px;margin-bottom:22px}
+  [data-style="neo"] .mblock-featured .mgrid[data-block="featured"],[data-style="tibosay"] .mblock-featured .mgrid[data-block="featured"]{margin:0;padding:2px 0 8px}
+  [data-style="neo"] .mhead,[data-style="tibosay"] .mhead{padding:14px 14px 12px}
   .mcard{padding:14px}
   .mname{font-size:18px}
-  /* 手机上胶囊独占一行，登录按钮自然落到下一行右侧 —— 和改版前观感一致 */
   .contact-list{flex:1 1 100%}
-  /* 标题换到第二行、改成左对齐，按钮在卡片右上角压着的是第一行，
-     让位交给 LOGO 那侧，标题这一侧就不用再留空 */
   .mhtext{padding-right:0}
-  .mbrand{padding-right:86px}
+  .mbrand{padding-right:122px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
@@ -560,28 +569,30 @@ function cardHtml(item) {
     '</article>';
 }
 
-/** 四套主题的定义（默认暖纸手账 TiboSay），选择器里按顺序展示并支持一键直选 */
-const THEMES = ['tibosay', 'neo', 'light', 'dark'];
-const DEFAULT_MARKET_THEME = 'tibosay';
+/** 全局三套主题风格 × 日夜双模（全局默认暖纸手账 + 白天） */
+const STYLES = ['tibosay', 'neo', 'modern'];
+const DEFAULT_STYLE = 'tibosay';
 
-/**
- * 移动端地址栏（theme-color）的底色，跟米表主题走。
- * 面板用的是按系统深浅色自动切的那套 meta，米表默认是暖奶油纸色的 tibosay ——
- * 沿用面板那套，深色系统上会出现「暖纸页面配近黑状态栏」。
- */
-const THEME_COLORS = { tibosay: '#FFF6E5', neo: '#F4EFE3', light: '#F6F7F9', dark: '#070A0F' };
+/** 6 种（主题 × 明暗）组合的移动端地址栏底色 */
+const THEME_COLORS = {
+  'tibosay:light': '#FFF6E5',
+  'tibosay:dark': '#17130F',
+  'neo:light': '#F4EFE3',
+  'neo:dark': '#131118',
+  'modern:light': '#F6F7F9',
+  'modern:dark': '#070A0F'
+};
 const THEME_COLOR_JS = JSON.stringify(THEME_COLORS);
 
-const THEME_ITEMS = [
+const STYLE_ITEMS = [
   { id: 'tibosay', label: '暖纸手账', meta: 'TiboSay', sw: 'sw-tibo' },
   { id: 'neo', label: '复古波普', meta: 'Neo', sw: 'sw-neo' },
-  { id: 'light', label: '简约浅色', meta: 'Light', sw: 'sw-light' },
-  { id: 'dark', label: '暗夜深色', meta: 'Dark', sw: 'sw-dark' }
+  { id: 'modern', label: '现代简约', meta: 'Modern', sw: 'sw-modern' }
 ];
 
 function themeButton() {
-  const opts = THEME_ITEMS.map(item =>
-    '<button type="button" class="themeopt" role="menuitemradio" data-theme-pick="' + item.id + '" aria-checked="' + (item.id === DEFAULT_MARKET_THEME ? 'true' : 'false') + '">' +
+  const opts = STYLE_ITEMS.map(item =>
+    '<button type="button" class="themeopt" role="menuitemradio" data-style-pick="' + item.id + '" aria-checked="' + (item.id === DEFAULT_STYLE ? 'true' : 'false') + '">' +
       '<span class="sw ' + item.sw + '" aria-hidden="true"></span>' +
       '<span>' + item.label + '</span>' +
       '<span class="meta">' + item.meta + '</span>' +
@@ -590,54 +601,70 @@ function themeButton() {
   ).join('');
 
   return '<div class="themepick" id="themepick">' +
-    '<button type="button" class="themebtn" id="themebtn" aria-haspopup="menu" aria-expanded="false" aria-controls="thememenu" aria-label="选择主题">' +
+    '<button type="button" class="themebtn" id="themebtn" aria-haspopup="menu" aria-expanded="false" aria-controls="thememenu" aria-label="选择主题风格">' +
       '<span class="ico book">' + icon('book', 14) + '</span>' +
       '<span class="ico spark">' + icon('spark', 14) + '</span>' +
-      '<span class="ico sun">' + icon('sun', 14) + '</span>' +
-      '<span class="ico moon">' + icon('moon', 14) + '</span>' +
+      '<span class="ico layers">' + icon('layers', 14) + '</span>' +
       '<span>主题</span>' +
       '<span class="caret" aria-hidden="true">▾</span>' +
     '</button>' +
-    '<div class="thememenu" id="thememenu" role="menu" aria-label="切换页面主题" hidden>' + opts + '</div>' +
+    '<button type="button" class="modebtn" id="modebtn" title="切换白天/黑夜" aria-label="切换白天/黑夜">' +
+      '<span class="ico sun">' + icon('sun', 15) + '</span>' +
+      '<span class="ico moon">' + icon('moon', 15) + '</span>' +
+    '</button>' +
+    '<div class="thememenu" id="thememenu" role="menu" aria-label="切换主题风格" hidden>' + opts + '</div>' +
   '</div>';
 }
 
 /**
- * 首屏定主题，必须在 <head> 里跑，否则会先看到一帧服务端渲染的主题再跳。
- *
- * 顺序：米表自己的键 → 面板共用的键 → 默认 tibosay（暖纸手账）。
- * 米表用**自己的**存储键 `dsmc-market-theme`：面板不包含 neo，
- * 把 neo 写进共用的 `dsmc-theme` 会让后台拿到一个没有变量的主题，整页塌掉。
- * 回落到 `dsmc-theme` 是为了让已在后台选过主题的用户保持一致观感。
+ * 首屏定风格与明暗，必须在 <head> 里跑，避免首帧闪烁。
+ * 全站三端共用 localStorage 键：dsmc-style（tibosay/neo/modern）与 dsmc-theme（light/dark），
+ * 并平滑迁移旧版 dsmc-market-theme / 旧 dsmc-theme="tibosay"。
  */
 function themeBootScript() {
-  return '<script>try{var t=localStorage.getItem("dsmc-market-theme")||localStorage.getItem("dsmc-theme")||"tibosay";' +
-    'var c=' + THEME_COLOR_JS + ';if(!c[t])t="tibosay";' +
-    'document.documentElement.dataset.theme=t;' +
-    'var m=document.querySelector("meta[name=theme-color]");' +
-    'if(m&&c[t])m.setAttribute("content",c[t]);' +
+  return '<script>try{var S={"tibosay":1,"neo":1,"modern":1},C=' + THEME_COLOR_JS + ';' +
+    'var s=localStorage.getItem("dsmc-style"),t=localStorage.getItem("dsmc-theme");' +
+    'if(!S[s]){var legacy=localStorage.getItem("dsmc-market-theme");' +
+      'if(t==="tibosay"){s="tibosay";t="light";}' +
+      'else if(legacy==="neo"){s="neo";if(t!=="dark")t="light";}' +
+      'else if(legacy==="tibosay"){s="tibosay";if(t!=="dark")t="light";}' +
+      'else if(legacy==="dark"){s="modern";t="dark";}' +
+      'else if(legacy==="light"){s="modern";t="light";}' +
+      'else{s="tibosay";}}' +
+    'if(t!=="light"&&t!=="dark")t="light";' +
+    'document.documentElement.dataset.style=s;document.documentElement.dataset.theme=t;' +
+    'var m=document.querySelector("meta[name=theme-color]"),k=s+":"+t;' +
+    'if(m&&C[k])m.setAttribute("content",C[k]);' +
     'var cs=document.querySelector("meta[name=color-scheme]");' +
-    'if(cs)cs.setAttribute("content",t==="dark"?"dark":"light");}catch(e){}</script>';
+    'if(cs)cs.setAttribute("content",t);}catch(e){}</script>';
 }
 
 function themeToggleScript() {
-  return 'var root=document.documentElement,pick=document.getElementById("themepick"),btn=document.getElementById("themebtn"),menu=document.getElementById("thememenu");' +
-    'var order=' + JSON.stringify(THEMES) + ',colors=' + THEME_COLOR_JS + ';' +
+  return 'var root=document.documentElement,pick=document.getElementById("themepick"),btn=document.getElementById("themebtn"),modeBtn=document.getElementById("modebtn"),menu=document.getElementById("thememenu");' +
+    'var styles=' + JSON.stringify(STYLES) + ',colors=' + THEME_COLOR_JS + ';' +
     'var meta=document.querySelector("meta[name=theme-color]"),csMeta=document.querySelector("meta[name=color-scheme]");' +
-    'function syncThemeUi(t){if(!colors[t])t="tibosay";root.dataset.theme=t;' +
-      'if(meta&&colors[t])meta.setAttribute("content",colors[t]);' +
-      'if(csMeta)csMeta.setAttribute("content",t==="dark"?"dark":"light");' +
-      'if(menu)Array.prototype.forEach.call(menu.querySelectorAll("[data-theme-pick]"),function(o){' +
-        'o.setAttribute("aria-checked",String(o.getAttribute("data-theme-pick")===t));});}' +
+    'function syncUi(s,t){if(styles.indexOf(s)===-1)s="tibosay";if(t!=="light"&&t!=="dark")t="light";' +
+      'root.dataset.style=s;root.dataset.theme=t;' +
+      'var k=s+":"+t;if(meta&&colors[k])meta.setAttribute("content",colors[k]);' +
+      'if(csMeta)csMeta.setAttribute("content",t);' +
+      'if(modeBtn){var next=t==="dark"?"切换到白天模式":"切换到黑夜模式";modeBtn.setAttribute("aria-label",next);modeBtn.title=next;}' +
+      'if(menu)Array.prototype.forEach.call(menu.querySelectorAll("[data-style-pick]"),function(o){' +
+        'o.setAttribute("aria-checked",String(o.getAttribute("data-style-pick")===s));});}' +
     'function closeMenu(){if(menu)menu.hidden=true;if(btn)btn.setAttribute("aria-expanded","false");}' +
-    'syncThemeUi(root.dataset.theme||"tibosay");' +
+    'syncUi(root.dataset.style||"tibosay",root.dataset.theme||"light");' +
     'if(btn&&menu){btn.addEventListener("click",function(e){e.stopPropagation();var open=menu.hidden;menu.hidden=!open;btn.setAttribute("aria-expanded",String(open));});' +
-      'menu.addEventListener("click",function(e){var o=e.target.closest("[data-theme-pick]");if(!o)return;' +
-        'var t=o.getAttribute("data-theme-pick");syncThemeUi(t);closeMenu();' +
-        'try{localStorage.setItem("dsmc-market-theme",t);}catch(err){}});' +
+      'menu.addEventListener("click",function(e){var o=e.target.closest("[data-style-pick]");if(!o)return;' +
+        'var s=o.getAttribute("data-style-pick");syncUi(s,root.dataset.theme||"light");closeMenu();' +
+        'try{localStorage.setItem("dsmc-style",s);}catch(err){}});' +
       'document.addEventListener("click",function(e){if(pick&&!pick.contains(e.target))closeMenu();});' +
       'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMenu();});}' +
-    'window.addEventListener("storage",function(e){if(e.key==="dsmc-market-theme"&&e.newValue&&colors[e.newValue])syncThemeUi(e.newValue);});';
+    'if(modeBtn)modeBtn.addEventListener("click",function(){' +
+      'var next=root.dataset.theme==="dark"?"light":"dark";' +
+      'syncUi(root.dataset.style||"tibosay",next);' +
+      'try{localStorage.setItem("dsmc-theme",next);}catch(err){}});' +
+    'window.addEventListener("storage",function(e){' +
+      'if(e.key==="dsmc-style"&&e.newValue)syncUi(e.newValue,root.dataset.theme||"light");' +
+      'if(e.key==="dsmc-theme"&&e.newValue)syncUi(root.dataset.style||"tibosay",e.newValue);});';
 }
 
 function qrOverlay() {
@@ -650,17 +677,15 @@ function qrOverlay() {
 }
 
 function pageShell({ project, version, title, body, extraCss }) {
-  // 服务端直接渲染成 tibosay（暖纸手账）：禁用 JS 或脚本被拦时看到的就是默认主题，
-  // 而不是先白/黑一帧再跳（脚本只负责按 localStorage 覆盖）
-  return '<!DOCTYPE html>\n<html lang="zh-CN" data-theme="tibosay">\n<head>\n' +
+  // 服务端直接渲染成全站默认风格：暖纸手账（tibosay）+ 白天（light）
+  return '<!DOCTYPE html>\n<html lang="zh-CN" data-style="tibosay" data-theme="light">\n<head>\n' +
     '<meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
     '<meta name="color-scheme" content="light dark">\n' +
     '<meta name="description" content="' + esc(project.DESCRIPTION || '') + '">\n' +
     '<title>' + esc(title) + '</title>\n' +
     FAVICON_LINK +
-    '<meta name="theme-color" content="' + THEME_COLORS.tibosay + '">\n' +
-    // 主题在 <head> 里就定下来，避免选过其他主题的用户先看到一帧默认暖纸色
+    '<meta name="theme-color" content="' + THEME_COLORS['tibosay:light'] + '">\n' +
     themeBootScript() + '\n' +
     '<style>' + MARKET_CSS + FOOTER_CSS + (extraCss || '') + '</style>\n' +
     '</head>\n<body>\n' + body + '\n</body>\n</html>';

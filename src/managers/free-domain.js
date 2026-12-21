@@ -76,13 +76,13 @@ export const PROVIDER_HOMEPAGES = {
   // ip6.arpa 的免费委派是 HE.net 的 tunnel broker 提供的，不是 IANA 自己
   'Hurricane Electric': 'https://dns.he.net/',
   'pp.ua': 'https://pp.ua/',
-  'DigitalPlat': 'https://domain.digitalplat.org/',
-  'DNSHE': 'https://www.dnshe.com/',
+  'DigitalPlat': 'https://dashboard.digitalplat.org/signup?ref=69DjLnegVN',
+  'DNSHE': 'https://my.dnshe.com/go.php?code=MsuFI8dZfI',
   'Doma.in': 'https://doma.in/',
   'FurryBox': 'https://furry.box/',
   'S.eus': 'https://s.eus/',
-  // loc.cc 是 Yunamo 的免费后缀，官网站点是 yunamo.com
-  'Yunamo': 'https://yunamo.com/'
+  // loc.cc / abc.sd / vvpp.cc / vc.ci 是 Yunamo 的免费后缀
+  'Yunamo': 'https://yunamo.com/register?ref=40105e6e860a91c4'
 };
 
 /**

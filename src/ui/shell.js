@@ -28,14 +28,14 @@ export function renderPage(model) {
   const showLogout = isAdmin || Boolean(model.authEnabled);
   const logoutHref = isAdmin ? '/admin-logout' : '/logout';
 
-  const head = '<!DOCTYPE html>\n<html lang="zh-CN" data-theme="dark">\n<head>\n' +
+  const head = '<!DOCTYPE html>\n<html lang="zh-CN" data-style="tibosay" data-theme="light">\n<head>\n' +
     '<meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
-    '<meta name="color-scheme" content="dark light">\n' +
+    '<meta name="color-scheme" content="light dark">\n' +
     '<meta name="description" content="' + esc(project.DESCRIPTION) + '">\n' +
     '<title>' + (isAdmin ? '管理后台' : '域名监控') + ' · ' + esc(title) + '</title>\n' +
     FAVICON_LINK + THEME_COLOR_META +
-    '<script>try{var t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(t==="light"||t==="dark"||t==="tibosay")document.documentElement.dataset.theme=t;var cs=document.querySelector("meta[name=color-scheme]");if(cs&&t)cs.setAttribute("content",t==="dark"?"dark":"light");}catch(e){}</script>\n' +
+    '<script>try{var S={"tibosay":1,"neo":1,"modern":1},s=localStorage.getItem("dsmc-style"),t=localStorage.getItem("dsmc-theme")||localStorage.getItem("dk-theme");if(!S[s]){var lg=localStorage.getItem("dsmc-market-theme");if(t==="tibosay"){s="tibosay";t="light";}else if(lg==="neo"){s="neo";if(t!=="dark")t="light";}else if(lg==="tibosay"){s="tibosay";if(t!=="dark")t="light";}else if(lg==="dark"){s="modern";t="dark";}else if(lg==="light"){s="modern";t="light";}else{s="tibosay";}}if(t!=="light"&&t!=="dark")t="light";document.documentElement.dataset.style=s;document.documentElement.dataset.theme=t;var cs=document.querySelector("meta[name=color-scheme]");if(cs)cs.setAttribute("content",t);}catch(e){}</script>\n' +
     '<style>' + CSS + FOOTER_CSS + '</style>\n</head>\n<body>\n';
 
   const rail = '<div class="app">' +
@@ -58,10 +58,14 @@ export function renderPage(model) {
       '<div class="nav-label">项目</div>' +
       navItem('about', 'info', '关于', null, false) +
       '<div class="rail-foot">' +
-        '<div class="theme-toggle" role="group" aria-label="主题切换">' +
-          '<button data-theme-set="dark" class="on" aria-pressed="true">' + icon('moon', 12) + '深色</button>' +
-          '<button data-theme-set="light" aria-pressed="false">' + icon('sun', 12) + '浅色</button>' +
-          '<button data-theme-set="tibosay" aria-pressed="false">' + icon('book', 12) + '暖纸</button>' +
+        '<div class="style-toggle" role="group" aria-label="主题风格切换">' +
+          '<button data-style-set="tibosay" class="on" aria-pressed="true">暖纸</button>' +
+          '<button data-style-set="neo" aria-pressed="false">波普</button>' +
+          '<button data-style-set="modern" aria-pressed="false">简约</button>' +
+        '</div>' +
+        '<div class="theme-toggle" role="group" aria-label="明暗模式切换">' +
+          '<button data-theme-set="light" class="on" aria-pressed="true">' + icon('sun', 13) + '白天</button>' +
+          '<button data-theme-set="dark" aria-pressed="false">' + icon('moon', 13) + '黑夜</button>' +
         '</div>' +
         '<div class="user"><span class="avatar">' + (isAdmin ? 'A' : 'G') + '</span>' +
           '<div><b>' + (isAdmin ? '管理员' : '访客') + '</b><small>' + (isAdmin ? '可编辑' : '只读') + '</small></div></div>' +
@@ -83,12 +87,18 @@ export function renderPage(model) {
       '<div><h1 id="pageTitle">概览</h1><p id="pageSub">全部账户 · 共 ' + stats.total + ' 个域名</p></div>' +
       '<div class="topbar-actions">' +
         '<div class="theme-pop" id="topbarThemePop">' +
-          '<button class="btn ghost icon topbar-theme" data-action="toggle-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="topbarThemeMenu" title="切换主题" aria-label="切换主题">' +
-            '<span class="moon">' + icon('moon', 15) + '</span><span class="sun">' + icon('sun', 15) + '</span><span class="book">' + icon('book', 15) + '</span></button>' +
-          '<div class="theme-menu" id="topbarThemeMenu" role="menu" aria-label="选择主题" hidden>' +
-            '<button type="button" class="theme-opt" role="menuitemradio" data-theme-set="dark" aria-checked="true"><span class="sw sw-dark" aria-hidden="true"></span><span>暗夜深色</span></button>' +
-            '<button type="button" class="theme-opt" role="menuitemradio" data-theme-set="light" aria-checked="false"><span class="sw sw-light" aria-hidden="true"></span><span>简约浅色</span></button>' +
-            '<button type="button" class="theme-opt" role="menuitemradio" data-theme-set="tibosay" aria-checked="false"><span class="sw sw-tibo" aria-hidden="true"></span><span>暖纸手账</span></button>' +
+          '<button class="btn ghost icon topbar-theme" data-action="toggle-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="topbarThemeMenu" title="切换主题与明暗" aria-label="切换主题与明暗">' +
+            '<span class="book">' + icon('book', 15) + '</span><span class="spark">' + icon('spark', 15) + '</span><span class="layers">' + icon('layers', 15) + '</span></button>' +
+          '<div class="theme-menu" id="topbarThemeMenu" role="menu" aria-label="选择主题与明暗" hidden>' +
+            '<div class="theme-menu-hd">主题风格</div>' +
+            '<button type="button" class="theme-opt on" role="menuitemradio" data-style-set="tibosay" aria-checked="true"><span class="sw sw-tibo" aria-hidden="true"></span><span>暖纸手账</span></button>' +
+            '<button type="button" class="theme-opt" role="menuitemradio" data-style-set="neo" aria-checked="false"><span class="sw sw-neo" aria-hidden="true"></span><span>复古波普</span></button>' +
+            '<button type="button" class="theme-opt" role="menuitemradio" data-style-set="modern" aria-checked="false"><span class="sw sw-modern" aria-hidden="true"></span><span>现代简约</span></button>' +
+            '<div class="theme-menu-sep"></div>' +
+            '<div class="theme-menu-mode" role="group" aria-label="明暗模式">' +
+              '<button type="button" data-theme-set="light" class="on" aria-pressed="true">' + icon('sun', 13) + '白天</button>' +
+              '<button type="button" data-theme-set="dark" aria-pressed="false">' + icon('moon', 13) + '黑夜</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<button class="btn ghost icon" data-action="focus-search" title="搜索域名（/）" aria-label="搜索域名">' + icon('search', 16) + '</button>' +

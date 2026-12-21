@@ -32,6 +32,61 @@ export const MAX_NAV = 6;
 /** 友情链接的条数上限。页脚是一整排，超过这个数窄屏会折成三行 */
 export const MAX_FRIENDS = 8;
 
+/** 内置友情链接（页脚展示时与 KV 自定义友链合并去重，不破坏纯存储层的空值语义） */
+export const BUILTIN_FRIENDS = [
+  { label: '烧饼论坛', url: 'https://sb.sb/invite/9h9efra8/' },
+  { label: 'S.eus', url: 'https://s.eus/auth/register?invite=99779540763356D7' },
+  { label: 'NodeLoc', url: 'https://www.nodeloc.com/i/HRKAF4' }
+];
+
+function hostKeyOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 合并用户配置的友情链接与内置友情链接：
+ * - 若已有同站根域链接（例如仅有 https://sb.sb），升级为对应邀请链接避免重复；
+ * - 其余内置友链追加到末尾，保证新部署与存量 KV 站点都能直接展示。
+ */
+export function withBuiltinFriends(friends) {
+  const builtinByHost = new Map(BUILTIN_FRIENDS.map(f => [hostKeyOf(f.url), f]));
+  const seenHosts = new Set();
+  const out = [];
+
+  for (const item of Array.isArray(friends) ? friends : []) {
+    const link = normalizeFriendItem(item);
+    if (!link) continue;
+    const host = hostKeyOf(link.url);
+    const builtin = host ? builtinByHost.get(host) : null;
+    if (builtin) {
+      seenHosts.add(host);
+      // 用户只填了裸域名时，自动替换为内置邀请地址（保留用户的标签文案）
+      let isBareRoot = false;
+      try {
+        const u = new URL(link.url);
+        isBareRoot = (u.pathname === '/' || u.pathname === '') && !u.search;
+      } catch {}
+      out.push({ label: link.label, url: isBareRoot ? builtin.url : link.url });
+    } else {
+      if (host) seenHosts.add(host);
+      out.push(link);
+    }
+  }
+
+  for (const item of BUILTIN_FRIENDS) {
+    const host = hostKeyOf(item.url);
+    if (!seenHosts.has(host)) {
+      seenHosts.add(host);
+      out.push({ ...item });
+    }
+  }
+  return out;
+}
+
 /** 分类是自由文本，但给一组预设，避免同义分类散成七八个 */
 export const MARKET_CATEGORIES = ['品牌', '工具', '数字', '生活', '其他'];
 

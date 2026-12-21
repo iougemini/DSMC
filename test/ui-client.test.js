@@ -43,15 +43,22 @@ test('登录页样式大括号配平', () => {
   assert.equal(open, close, `大括号不配平：{ ${open} 个，} ${close} 个`);
 });
 
-test('登录页头部居中、表单区左对齐，且提供三态主题选择（含暖纸手账）', () => {
+test('登录页头部居中、表单区左对齐，且默认暖纸手账并支持 3×2 主题与日夜切换', () => {
   assert.match(LOGIN_CSS, /\.hd\{text-align:center\}/);
   assert.match(LOGIN_CSS, /\.mark\{[^}]*margin:0 auto 16px/);
-  assert.match(LOGIN_CSS, /html\[data-theme="tibosay"\]/);
-  assert.match(CSS, /html\[data-theme="tibosay"\]/);
+  assert.match(LOGIN_CSS, /html\[data-style="tibosay"\]/);
+  assert.match(LOGIN_CSS, /html\[data-style="tibosay"\]\[data-theme="dark"\]/);
+  assert.match(LOGIN_CSS, /html\[data-style="neo"\]/);
+  assert.match(LOGIN_CSS, /html\[data-style="neo"\]\[data-theme="dark"\]/);
+  assert.match(CSS, /html\[data-style="tibosay"\]\[data-theme="dark"\]/);
+  assert.match(CSS, /html\[data-style="neo"\]\[data-theme="dark"\]/);
   const html = renderLogin('登录 DSMC', '/login');
+  assert.match(html, /<html lang="zh-CN" data-style="tibosay" data-theme="light">/);
   assert.match(html, /id="themeSwitch"/);
-  assert.match(html, /data-theme-set="tibosay"/);
-  assert.ok(html.includes('暖纸'));
+  assert.match(html, /id="modeBtn"/);
+  assert.match(html, /data-style-set="tibosay"/);
+  assert.match(html, /data-style-set="neo"/);
+  assert.match(html, /data-style-set="modern"/);
 });
 
 test('statusOf 把 pending 与"查不到"分开', () => {

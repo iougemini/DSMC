@@ -227,4 +227,11 @@ describe('providerLinks 服务商官网', () => {
     const m = new FreeDomainManager({ entries: [{ suffix: 'demo.test', provider: '谁也不是' }] });
     assert.deepEqual(m.providerLinks(), []);
   });
+
+  it('DNSHE、DigitalPlat、Yunamo 指向指定的邀请注册链接', () => {
+    const links = Object.fromEntries(new FreeDomainManager().providerLinks().map(l => [l.label, l.url]));
+    assert.equal(links['DNSHE'], 'https://my.dnshe.com/go.php?code=MsuFI8dZfI');
+    assert.equal(links['DigitalPlat'], 'https://dashboard.digitalplat.org/signup?ref=69DjLnegVN');
+    assert.equal(links['Yunamo'], 'https://yunamo.com/register?ref=40105e6e860a91c4');
+  });
 });

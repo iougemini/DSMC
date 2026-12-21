@@ -11,6 +11,8 @@ import {
   DEFAULT_MARKET,
   MAX_NAV,
   MAX_FRIENDS,
+  BUILTIN_FRIENDS,
+  withBuiltinFriends,
   normalizeNavItem,
   normalizeFriendItem,
   normalizeEntry,
@@ -322,4 +324,25 @@ test('友情链接：随配置一起存进 KV 并读得回来', async () => {
   const loaded = await loadMarketConfig(kv);
   assert.equal(loaded.friends.length, 1);
   assert.equal(loaded.friends[0].label, '友链');
+});
+
+test('withBuiltinFriends：合并内置邀请友链并自动把裸域 sb.sb 升级为邀请地址且不重复', () => {
+  const empty = withBuiltinFriends([]);
+  assert.equal(empty.length, BUILTIN_FRIENDS.length);
+  assert.deepEqual(empty.map(f => f.url), [
+    'https://sb.sb/invite/9h9efra8/',
+    'https://s.eus/auth/register?invite=99779540763356D7',
+    'https://www.nodeloc.com/i/HRKAF4'
+  ]);
+
+  const merged = withBuiltinFriends([
+    { label: '烧饼论坛', url: 'https://sb.sb' },
+    { label: 'LinuxDo', url: 'https://linux.do' }
+  ]);
+  assert.equal(merged.length, 4);
+  assert.equal(merged[0].label, '烧饼论坛');
+  assert.equal(merged[0].url, 'https://sb.sb/invite/9h9efra8/');
+  assert.equal(merged[1].label, 'LinuxDo');
+  assert.equal(merged[2].url, 'https://s.eus/auth/register?invite=99779540763356D7');
+  assert.equal(merged[3].url, 'https://www.nodeloc.com/i/HRKAF4');
 });

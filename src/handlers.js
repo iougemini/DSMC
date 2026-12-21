@@ -56,7 +56,7 @@ import {
 } from './managers/notify-store.js';
 import { channelMetas } from './services/notify.js';
 import { generateHTML, generateLoginHTML } from './ui/index.js';
-import { loadMarketConfig, saveMarketConfig } from './managers/market-store.js';
+import { loadMarketConfig, saveMarketConfig, withBuiltinFriends } from './managers/market-store.js';
 import { marketHtml, marketEmptyHtml } from './ui/market.js';
 function getClientIp(request) {
   if (!request || !request.headers) return 'unknown';
@@ -1238,13 +1238,15 @@ export async function handleMarket(request, env, ctx) {
     const kv = appState.env ? appState.env.DOMAIN_INFO : null;
     const config = appState.marketConfig || await loadMarketConfig(kv);
 
+    const friends = withBuiltinFriends(config.friends);
+
     if (!config.enabled || !config.entries.length) {
       return htmlResponse(request, marketEmptyHtml({
         project: PROJECT,
         version: CONFIG.VERSION,
         reason: config.enabled ? '米表里还没有添加域名' : '本站暂未开放域名出售',
         // 空页也要带友链：这一页是直接分享出去的落地页，页脚空着会显得没做完
-        friends: config.friends,
+        friends,
         providers: marketProviders()
       }), { public: true });
     }
@@ -1256,7 +1258,7 @@ export async function handleMarket(request, env, ctx) {
     return htmlResponse(request, marketHtml({
       project: PROJECT,
       version: CONFIG.VERSION,
-      config,
+      config: { ...config, friends },
       items,
       providers: marketProviders()
     }), { public: true });

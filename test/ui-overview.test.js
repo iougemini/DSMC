@@ -188,12 +188,19 @@ describe('侧栏分组标题', () => {
     assert.ok(html.includes('>设置</span>') || html.includes('设置'));
   });
 
-  it('顶栏提供窄屏主题切换按钮（.topbar-theme）与显式菜单，侧栏支持深色/浅色/暖纸三选', () => {
+  it('默认暖纸手账白天，侧栏提供三主题 + 日夜切换，顶栏窄屏菜单同步支持', () => {
     const html = page(true);
+    assert.match(html, /<html lang="zh-CN" data-style="tibosay" data-theme="light">/);
     assert.match(html, /class="btn ghost icon topbar-theme"[^>]*data-action="toggle-theme"/);
     assert.match(html, /id="topbarThemeMenu"/);
-    assert.match(html, /data-theme-set="tibosay"[^>]*>[^<]*<svg[\s\S]*?暖纸<\/button>/);
+    assert.match(html, /data-style-set="tibosay"/);
+    assert.match(html, /data-style-set="neo"/);
+    assert.match(html, /data-style-set="modern"/);
+    assert.match(html, /data-theme-set="light"/);
+    assert.match(html, /data-theme-set="dark"/);
     assert.match(html, /暖纸手账/);
+    assert.match(html, /复古波普/);
+    assert.match(html, /现代简约/);
   });
 });
 

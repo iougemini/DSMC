@@ -7,6 +7,7 @@ import { renderLogin } from './login.js';
 import { publicSettings } from '../managers/settings-store.js';
 import { publicCredential } from '../managers/dnshe-store.js';
 import { publicNotifyConfig } from '../managers/notify-store.js';
+import { withBuiltinFriends } from '../managers/market-store.js';
 import { channelMetas } from '../services/notify.js';
 
 export function generateHTML(domains, isAdmin, extras = {}) {
@@ -41,8 +42,10 @@ export function generateHTML(domains, isAdmin, extras = {}) {
       notify: publicNotifyConfig(appState.notifyConfig),
       notifyState: appState.notifyState || null,
       notifyTypes: channelMetas(),
-      // 米表配置：由 handleAdmin 从 KV 读好传进来（这里不能 await）
-      market: extras.market || null,
+      // 米表配置：由 handleAdmin 从 KV 读好传进来（这里不能 await），页脚友链同步合入内置友链
+      market: extras.market
+        ? { ...extras.market, friends: withBuiltinFriends(extras.market.friends) }
+        : { friends: withBuiltinFriends([]) },
       sessionHours: appState.SESSION_HOURS,
       // 本次渲染没来得及查询的域名数量（页面顶部据此提示"正在后台补全"）
       pending: Number(extras.pending) || 0

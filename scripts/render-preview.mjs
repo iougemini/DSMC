@@ -243,10 +243,10 @@ const previewMarket = {
   ],
   // 页脚信息上方那一排友情链接
   friends: [
+    { label: '烧饼论坛', url: 'https://sb.sb/invite/9h9efra8/' },
+    { label: 'S.eus', url: 'https://s.eus/auth/register?invite=99779540763356D7' },
+    { label: 'NodeLoc', url: 'https://www.nodeloc.com/i/HRKAF4' },
     { label: 'NieGe 导航', url: 'https://niege.app' },
-    { label: '域名论坛', url: 'https://example.com/forum' },
-    { label: '主机测评', url: 'https://example.com/host' },
-    { label: '免费域名', url: 'https://example.com/free' },
     { label: 'DSMC 仓库', url: 'https://github.com/iougemini/DSMC' }
   ],
   entries: [
@@ -282,10 +282,10 @@ const marketConfig = {
   ],
   // 页脚信息上方那一排友情链接
   friends: [
+    { label: '烧饼论坛', url: 'https://sb.sb/invite/9h9efra8/' },
+    { label: 'S.eus', url: 'https://s.eus/auth/register?invite=99779540763356D7' },
+    { label: 'NodeLoc', url: 'https://www.nodeloc.com/i/HRKAF4' },
     { label: 'NieGe 导航', url: 'https://niege.app' },
-    { label: '域名论坛', url: 'https://example.com/forum' },
-    { label: '主机测评', url: 'https://example.com/host' },
-    { label: '免费域名', url: 'https://example.com/free' },
     { label: 'DSMC 仓库', url: 'https://github.com/iougemini/DSMC' }
   ],
   entries: [

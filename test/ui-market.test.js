@@ -279,47 +279,47 @@ test('没有精品时不出精品区，全部区标题退回「在售域名」',
   assert.match(html, /在售域名/);
 });
 
-test('页面带显式主题选择器，四套主题（含暖纸手账 TiboSay）都在 CSS 里定义', () => {
+test('页面带双维度显式主题控件：3 套风格菜单 + 一键白天/黑夜切换，6 种色板都在 CSS 里定义', () => {
   const html = render([ITEM]);
 
   assert.match(html, /id="themebtn"/);
+  assert.match(html, /id="modebtn"/, '缺少一键日夜切换按钮');
   assert.match(html, /id="thememenu"/, '缺少显式主题选择菜单');
-  assert.match(html, /data-theme-pick="tibosay"/, '菜单缺少暖纸手账选项');
-  assert.match(html, /data-theme-pick="neo"/, '菜单缺少复古波普选项');
-  assert.match(html, /data-theme-pick="light"/, '菜单缺少浅色选项');
-  assert.match(html, /data-theme-pick="dark"/, '菜单缺少深色选项');
-  assert.match(html, /data-theme="light"/, '浅色主题的变量要预先定义好');
-  assert.match(html, /\[data-theme="neo"\]\{--bg:/, 'neo 主题要有自己的一套变量');
-  assert.match(html, /\[data-theme="tibosay"\]\{--bg:#FFF6E5/, '暖纸手账主题要有暖奶油底色变量');
-  // 深色是 :root 里的默认变量，没有 [data-theme="dark"] 这一段
-  assert.match(html, /:root\{--bg:#070A0F/, '深色变量要留在 :root 上');
+  assert.match(html, /data-style-pick="tibosay"/, '菜单缺少暖纸手账选项');
+  assert.match(html, /data-style-pick="neo"/, '菜单缺少复古波普选项');
+  assert.match(html, /data-style-pick="modern"/, '菜单缺少现代简约选项');
+  assert.match(html, /data-theme="light"/, '浅色模式变量要预先定义好');
+  assert.match(html, /\[data-style="neo"\]\{--bg:/, '复古波普白天变量缺失');
+  assert.match(html, /\[data-style="neo"\]\[data-theme="dark"\]\{--bg:/, '复古波普黑夜变量缺失');
+  assert.match(html, /\[data-style="tibosay"\]\{--bg:#FFF6E5/, '暖纸手账白天变量缺失');
+  assert.match(html, /\[data-style="tibosay"\]\[data-theme="dark"\]\{--bg:#17130F/, '暖纸手账黑夜变量缺失');
+  assert.match(html, /:root\{--bg:#070A0F/, '现代简约深色基础变量要留在 :root 上');
 });
 
-test('默认主题是 tibosay（暖纸手账）：服务端直接渲染，脚本只负责按存储覆盖', () => {
+test('全局默认是暖纸手账（tibosay）+ 白天（light）：服务端直接渲染，脚本负责按存储覆盖', () => {
   const html = render([ITEM]);
 
-  assert.match(html, /<html lang="zh-CN" data-theme="tibosay">/,
-    '禁用 JS 时也要看到暖纸手账，不能先渲染深色再靠脚本跳');
-  assert.match(html, /\|\|"tibosay"/, '没存过任何主题时默认 tibosay');
-  assert.match(html, /content="#FFF6E5"/, '地址栏底色要跟着默认暖纸主题走');
+  assert.match(html, /<html lang="zh-CN" data-style="tibosay" data-theme="light">/,
+    '禁用 JS 时也要看到暖纸手账白天');
+  assert.match(html, /content="#FFF6E5"/, '地址栏底色要跟着默认暖纸白天走');
+  assert.match(html, /tibosay:dark":"#17130F/, '需配置 6 套主题的地址栏颜色');
 });
 
-test('主题选择器包含四套主题并支持跨标签页 storage 同步', () => {
+test('主题控件支持三套风格并跨标签页同步 dsmc-style 与 dsmc-theme', () => {
   const html = render([ITEM]);
 
-  assert.match(html, /var order=\["tibosay","neo","light","dark"\]/);
+  assert.match(html, /var styles=\["tibosay","neo","modern"\]/);
   assert.match(html, /暖纸手账/);
+  assert.match(html, /复古波普/);
+  assert.match(html, /现代简约/);
+  assert.match(html, /localStorage\.setItem\("dsmc-style"/);
+  assert.match(html, /localStorage\.setItem\("dsmc-theme"/);
   assert.match(html, /addEventListener\("storage"/, '其他标签页切换主题时应同步状态');
 });
 
-test('米表用自己的主题存储键，不把 neo 写进面板共用的 dsmc-theme', () => {
+test('兼容迁移老用户的 dsmc-market-theme 缓存，不丢历史偏好', () => {
   const html = render([ITEM]);
-
-  // 面板不包含 neo，把 neo 写进共用键会让后台拿到一个没有变量的主题
-  assert.match(html, /localStorage\.setItem\("dsmc-market-theme"/);
-  assert.ok(!/setItem\("dsmc-theme"/.test(html), '写入必须落在米表自己的键上');
-  // 但没设置过时要回落到共用键，在后台选过主题的用户保持一致观感
-  assert.match(html, /getItem\("dsmc-market-theme"\)\|\|localStorage\.getItem\("dsmc-theme"\)/);
+  assert.match(html, /localStorage\.getItem\("dsmc-market-theme"\)/);
 });
 
 test('「查看域名详情」和联系方式分两组，按钮不会被胶囊挤到下一行', () => {
@@ -332,24 +332,23 @@ test('「查看域名详情」和联系方式分两组，按钮不会被胶囊�
 });
 
 test('neo 主题靠逐条覆盖做出描边和硬投影，不是只换变量', () => {
-  assert.match(MARKET_CSS, /\[data-theme="neo"\] \.mcard\{border:2px solid var\(--edge\)/);
-  assert.match(MARKET_CSS, /box-shadow:4px 4px 0 var\(--edge\)/, '硬投影是这套主题的骨架，掉了就变成普通浅色');
+  assert.match(MARKET_CSS, /\[data-style="neo"\] \.mcard\{border:2px solid var\(--edge\)/);
+  assert.match(MARKET_CSS, /box-shadow:4px 4px 0 var\(--neo-sh\)/, '硬投影是这套主题的骨架，掉了就变成普通浅色');
   assert.match(MARKET_CSS, /--hl:#F7E85B/, '荧光笔色要单独定义，价格和精品标签都靠它');
 });
 
 test('neo 的色板落在变量里，色块本身仍是奶油底', () => {
   // 卡片底色不能跟着分类变，否则一屏十几张就是调色盘
-  assert.match(MARKET_CSS, /\[data-theme="neo"\]\{[^}]*--lime:#C8F169/);
+  assert.match(MARKET_CSS, /\[data-style="neo"\]\{[^}]*--lime:#C8F169/);
   assert.match(MARKET_CSS, /--panel:#EDE6FF/);
-  assert.ok(!/\[data-theme="neo"\] \.mcard\[data-tone/.test(MARKET_CSS), '卡片本身不按分类上色');
+  assert.ok(!/\[data-style="neo"\] \.mcard\[data-tone/.test(MARKET_CSS), '卡片本身不按分类上色');
 });
 
 test('宽屏下标题右边缘与联系方式行对齐', () => {
-  // 标题平时要让出 88px 给卡片右上角的主题选择按钮；宽屏时按钮贴到视口角、
-  // 离卡片足够远，这 88px 必须收回来，否则标题比下面那排胶囊短一截
-  assert.match(MARKET_CSS, /\.mhtext\{[^}]*padding-right:88px\}/, '窄屏仍要让位给主题按钮');
+  // 标题平时要让出 126px 给卡片右上角的「主题 + 日/夜」双按钮；宽屏时贴视口角收回
+  assert.match(MARKET_CSS, /\.mhtext\{[^}]*padding-right:126px\}/, '窄屏仍要让位给双按钮');
 
-  const wide = MARKET_CSS.match(/@media \(min-width:1280px\)\{([\s\S]*?)\n\}/);
+  const wide = MARKET_CSS.match(/@media \(min-width:1340px\)\{([\s\S]*?)\n\}/);
   assert.ok(wide, '缺了宽屏媒体查询，主题选择器会一直贴在卡片里');
   assert.match(wide[1], /\.themepick\{position:fixed;top:16px;right:16px\}/, '宽屏选择器贴视口角');
   assert.match(wide[1], /\.mhtext\{padding-right:0\}/, '宽屏不再让位，右边缘才能对齐');
@@ -400,7 +399,7 @@ test('精品区整块标了 mblock-featured，neo 才能给它铺色', () => {
   const html = render([ITEM, { ...ITEM, name: 'plain.com', featured: false }]);
 
   assert.match(html, /<section class="mblock mblock-featured">/);
-  assert.match(MARKET_CSS, /\[data-theme="neo"\] \.mblock-featured\{background:var\(--panel\)/);
+  assert.match(MARKET_CSS, /\[data-style="neo"\] \.mblock-featured\{background:var\(--panel\)/);
 });
 
 test('分类多于一个时出现筛选条，只有一个时不出现', () => {

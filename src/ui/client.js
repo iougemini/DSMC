@@ -150,24 +150,38 @@ export function clientScript() {
     window.scrollTo(0, 0);
   }
 
-  /* ---------------- 主题 ---------------- */
-  var PANEL_THEMES = ['dark', 'light', 'tibosay'];
+  /* ---------------- 主题风格与明暗 ---------------- */
+  var PANEL_STYLES = ['tibosay', 'neo', 'modern'];
+  var PANEL_THEMES = ['light', 'dark'];
   function closeThemeMenu() {
     var m = $('#topbarThemeMenu');
     var b = $('.topbar-theme');
     if (m) m.hidden = true;
     if (b) b.setAttribute('aria-expanded', 'false');
   }
-  function setTheme(theme, persist) {
-    if (PANEL_THEMES.indexOf(theme) === -1) theme = 'dark';
-    document.documentElement.dataset.theme = theme;
-    var cs = document.querySelector('meta[name="color-scheme"]');
-    if (cs) cs.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
-    $$('[data-theme-set]').forEach(function (b) {
-      var on = b.getAttribute('data-theme-set') === theme;
+  function setStyle(style, persist) {
+    if (PANEL_STYLES.indexOf(style) === -1) style = 'tibosay';
+    document.documentElement.dataset.style = style;
+    $$('[data-style-set]').forEach(function (b) {
+      var on = b.getAttribute('data-style-set') === style;
       b.classList.toggle('on', on);
       if (b.getAttribute('role') === 'menuitemradio') b.setAttribute('aria-checked', String(on));
       else b.setAttribute('aria-pressed', String(on));
+    });
+    closeThemeMenu();
+    if (persist !== false) {
+      try { localStorage.setItem('dsmc-style', style); } catch (e) {}
+    }
+  }
+  function setTheme(theme, persist) {
+    if (PANEL_THEMES.indexOf(theme) === -1) theme = 'light';
+    document.documentElement.dataset.theme = theme;
+    var cs = document.querySelector('meta[name="color-scheme"]');
+    if (cs) cs.setAttribute('content', theme);
+    $$('[data-theme-set]').forEach(function (b) {
+      var on = b.getAttribute('data-theme-set') === theme;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
     });
     closeThemeMenu();
     if (persist !== false) {
@@ -1134,6 +1148,9 @@ export function clientScript() {
     var nav = e.target.closest('[data-view-link]');
     if (nav) { showView(nav.getAttribute('data-view-link')); return; }
 
+    var styleBtn = e.target.closest('[data-style-set]');
+    if (styleBtn) { setStyle(styleBtn.getAttribute('data-style-set')); return; }
+
     var themeBtn = e.target.closest('[data-theme-set]');
     if (themeBtn) { setTheme(themeBtn.getAttribute('data-theme-set')); return; }
 
@@ -1599,15 +1616,20 @@ export function clientScript() {
   function init() {
     try {
       var params = new URLSearchParams(location.search);
-      var forced = params.get('theme');
-      var saved = localStorage.getItem('dsmc-theme') || localStorage.getItem('dk-theme');
-      if (forced && PANEL_THEMES.indexOf(forced) !== -1) setTheme(forced);
-      else if (saved && PANEL_THEMES.indexOf(saved) !== -1) setTheme(saved, false);
-      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) setTheme('light', false);
-      else setTheme('dark', false);
+      var forcedStyle = params.get('style');
+      var forcedTheme = params.get('theme');
+      var curStyle = document.documentElement.dataset.style || 'tibosay';
+      var curTheme = document.documentElement.dataset.theme || 'light';
+      if (forcedStyle && PANEL_STYLES.indexOf(forcedStyle) !== -1) setStyle(forcedStyle);
+      else setStyle(curStyle, false);
+      if (forcedTheme && PANEL_THEMES.indexOf(forcedTheme) !== -1) setTheme(forcedTheme);
+      else setTheme(curTheme, false);
     } catch (e) {}
 
     window.addEventListener('storage', function (e) {
+      if (e.key === 'dsmc-style' && e.newValue && PANEL_STYLES.indexOf(e.newValue) !== -1) {
+        setStyle(e.newValue, false);
+      }
       if (e.key === 'dsmc-theme' && e.newValue && PANEL_THEMES.indexOf(e.newValue) !== -1) {
         setTheme(e.newValue, false);
       }
