@@ -272,7 +272,9 @@ export async function runDigest(options) {
 
   const digest = buildExpiryDigest(domains, config.rules, nowMs);
   const alerts = Array.isArray(healthAlerts) ? healthAlerts.filter(a => a && a.name) : [];
-  const healthDigest = alerts.length ? buildHealthDigest(alerts, nowMs) : null;
+  const healthDigest = alerts.length
+    ? buildHealthDigest(alerts, nowMs, config.rules && config.rules.timezoneOffset)
+    : null;
 
   if (!digest.count && !healthDigest && !force) {
     return { skipped: true, reason: '没有需要提醒的域名', count: 0 };

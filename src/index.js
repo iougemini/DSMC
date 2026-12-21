@@ -80,9 +80,39 @@ function makeRequestId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+function marketCacheRequest(request) {
+  const u = new URL(request.url);
+  // 忽略无关 query，避免刷随机参数击穿边缘缓存
+  return new Request(u.origin + '/market', { method: 'GET' });
+}
+
 // Module Worker 格式的导出(推荐,支持环境变量)
 export default {
   async fetch(request, env, ctx) {
+    // 公开米表页快车道：优先命中 Workers 边缘缓存（60s TTL），0 次 KV 读直接返回，
+    // 彻底消除冷启动与跨区 KV RTT 带来的首页卡顿。管理后台保存米表时会主动清掉这条缓存。
+    const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    let isMarketGet = false;
+    if (request.method === 'GET') {
+      try {
+        const pathname = new URL(request.url).pathname;
+        isMarketGet = pathname === '/market';
+        if (isMarketGet && edgeCache) {
+          const hit = await edgeCache.match(marketCacheRequest(request));
+          if (hit) {
+            const inm = request.headers.get('if-none-match');
+            const etag = hit.headers.get('etag');
+            if (inm && etag && inm.split(',').some(tag => tag.trim() === etag)) {
+              return new Response(null, { status: 304, headers: hit.headers });
+            }
+            return hit;
+          }
+        }
+      } catch {
+        // 边缘缓存不可用时静默回退正常渲染
+      }
+    }
+
     // P3: 为每个请求生成追踪 ID, 贯穿结构化日志
     appState.requestId = makeRequestId();
 
@@ -92,7 +122,12 @@ export default {
     await initManagers();
 
     try {
-      return await router.handle(request, env, ctx);
+      const response = await router.handle(request, env, ctx);
+      if (isMarketGet && edgeCache && response && response.status === 200) {
+        const cachePromise = edgeCache.put(marketCacheRequest(request), response.clone()).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(cachePromise);
+      }
+      return response;
     } catch (error) {
       console.error('请求处理异常:', error);
       return new Response('Internal Server Error', {

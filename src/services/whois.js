@@ -134,7 +134,7 @@ export class WhoisService {
     }
 
     console.log('查询WHOIS: ' + domain);
-    const result = await this.fetchWhoisWithRetry(domain);
+    const result = await this.fetchWhoisWithRetry(domain, options);
     // 标记数据来源，抽屉里据此显示「WHOIS 代理 / 内置注册表 / 实时接口」徽标
     result.dataSource = result.whoisError ? null : 'whois-proxy';
     result.probeState = result.whoisError ? errorStateOf(result.whoisError) : 'ok';
@@ -188,9 +188,10 @@ export class WhoisService {
     }
 
     // 平台明确表示「这个后缀不归我管」（S.eus 的 unsupported）。
-    // 不能当成未注册，也不能当成查询失败 —— 它是第三种结论
+    // 不能当成未注册，也不能当成查询失败 —— 它是第三种结论；
+    // 带上 lookupType 供缓存层区分「真的查过且平台不支持」和「升级前还没接接口留下的旧记录」
     if (live.unsupported) {
-      return { ...freeInfo, probeState: 'unsupported', dataSource: 'registry' };
+      return { ...freeInfo, probeState: 'unsupported', lookupType: freeInfo.lookup.type, dataSource: 'registry' };
     }
 
     // 注册局/平台明确说没有这条记录。这一条必须单独标出来：
@@ -235,6 +236,7 @@ export class WhoisService {
       status: live.status || 'active',
       // 只有真的拿到实时到期日才算"实时来源"，否则徽标会骗人
       dataSource: live.expirationDate && live.expirationDate !== 'Unknown' ? live.source : 'registry',
+      lookupType: freeInfo.lookup.type,
       liveLookup: true,
       // 查到了就是查到了，哪怕没拿到到期日（很多注册局不返回 creation date）
       probeState: 'ok'
@@ -247,10 +249,16 @@ export class WhoisService {
     return merged;
   }
 
-  async fetchWhoisWithRetry(domain) {
+  async fetchWhoisWithRetry(domain, options = {}) {
     let lastError;
+    const maxRetries = Number.isFinite(options.maxRetries) && options.maxRetries >= 1
+      ? Math.floor(options.maxRetries)
+      : CONFIG.MAX_RETRIES;
+    const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? options.timeoutMs
+      : CONFIG.TIMEOUT;
 
-    for (let attempt = 1; attempt <= CONFIG.MAX_RETRIES; attempt++) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         console.log('第' + attempt + '次尝试: ' + domain);
 
@@ -261,7 +269,7 @@ export class WhoisService {
             'User-Agent': `DSMC/${CONFIG.VERSION}`,
             'Cache-Control': 'no-cache'
           },
-          signal: AbortSignal.timeout(CONFIG.TIMEOUT)
+          signal: AbortSignal.timeout(timeoutMs)
         });
 
         if (!response.ok) {
@@ -283,7 +291,7 @@ export class WhoisService {
         lastError = error;
         console.warn('第' + attempt + '次失败: ' + domain + ' - ' + error.message);
 
-        if (attempt < CONFIG.MAX_RETRIES) {
+        if (attempt < maxRetries) {
           const delay = attempt * 1000;
           console.log('⏳ 等待' + delay + 'ms后重试...');
           await new Promise(resolve => setTimeout(resolve, delay));
@@ -409,24 +417,29 @@ export class WhoisService {
         .replace(/T\d{2}:\d{2}:\d{2}.*$/, '') // 移除时间
         .split(' ')[0]; // 只取日期部分
 
-      let date = new Date(cleanDate);
+      // 优先显式按纯日期分量走 UTC，避免 new Date('MM/DD/YYYY') 按宿主本地时区解析后
+      // toISOString() 在东八区倒退一天（2027-05-20 → 2027-05-19）
+      let date = null;
+      const ymd = cleanDate.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+      if (ymd) {
+        date = new Date(Date.UTC(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])));
+      } else {
+        const dmyOrMdy = cleanDate.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+        if (dmyOrMdy) {
+          const a = Number(dmyOrMdy[1]);
+          const b = Number(dmyOrMdy[2]);
+          const y = Number(dmyOrMdy[3]);
+          // a > 12 必为 DD/MM/YYYY；b > 12 必为 MM/DD/YYYY；否则默认沿用 DD/MM/YYYY
+          const month = b > 12 ? a : b;
+          const day = b > 12 ? b : a;
+          if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            date = new Date(Date.UTC(y, month - 1, day));
+          }
+        }
+      }
 
-      // 如果直接解析失败，尝试其他格式
-      if (isNaN(date.getTime())) {
-        // 处理 DD/MM/YYYY 或 MM/DD/YYYY
-        if (cleanDate.includes('/')) {
-          const parts = cleanDate.split('/');
-          if (parts.length === 3) {
-            date = new Date(`${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`);
-          }
-        }
-        // 处理 DD-MM-YYYY
-        else if (cleanDate.includes('-') && cleanDate.split('-')[0].length === 2) {
-          const parts = cleanDate.split('-');
-          if (parts.length === 3) {
-            date = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-          }
-        }
+      if (!date || isNaN(date.getTime())) {
+        date = new Date(cleanDate);
       }
 
       if (isNaN(date.getTime())) {
@@ -434,7 +447,7 @@ export class WhoisService {
         return 'Unknown';
       }
 
-      const year = date.getFullYear();
+      const year = date.getUTCFullYear();
       // 上限放到 9999：永久域名的哨兵日期（2999-12-31）不能当异常丢掉，
       // 否则永久域名会退化成「未知到期日」，比显示错日期更容易误导人
       if (year < 1985 || year > 9999) {

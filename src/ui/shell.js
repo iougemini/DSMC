@@ -81,13 +81,15 @@ export function renderPage(model) {
     '<header class="topbar">' +
       '<div><h1 id="pageTitle">概览</h1><p id="pageSub">全部账户 · 共 ' + stats.total + ' 个域名</p></div>' +
       '<div class="topbar-actions">' +
+        '<button class="btn ghost icon topbar-theme" data-action="toggle-theme" title="切换主题" aria-label="切换主题">' +
+          '<span class="moon">' + icon('moon', 15) + '</span><span class="sun">' + icon('sun', 15) + '</span></button>' +
         '<button class="btn ghost icon" data-action="focus-search" title="搜索域名（/）" aria-label="搜索域名">' + icon('search', 16) + '</button>' +
         (isAdmin ? '<button class="btn icon" data-action="manual-query" title="手动 WHOIS 查询" aria-label="手动 WHOIS 查询">' + icon('globe', 16) + '</button>' : '') +
         (isAdmin ? '<button class="btn icon" id="btnRefresh" data-action="refresh-all" title="刷新全部" aria-label="刷新全部">' + icon('refresh', 16) + '</button>' : '') +
         (isAdmin ? '<button class="btn primary" id="btnAdd" data-action="add-domain">' + icon('plus', 15) + '添加域名</button>' : '') +
         // 米表入口对所有登录用户开放：访客本来就是买家，看得到报价才有意义。
         // 新开窗口 —— 点一下就去另一个标签页，面板这边的筛选和滚动位置都还在
-        '<a class="btn ghost" href="/market" target="_blank" rel="noopener" title="打开公开米表">' + icon('tag', 15) + '查看米表</a>' +
+        '<a class="btn ghost" id="btnMarket" href="/market" target="_blank" rel="noopener" title="打开公开米表" aria-label="查看米表">' + icon('tag', 15) + '查看米表</a>' +
         (showLogout ? '<a class="btn icon" href="' + logoutHref + '" title="退出登录" aria-label="退出登录">' + icon('logout', 16) + '</a>' : '') +
       '</div>' +
     '</header>' +

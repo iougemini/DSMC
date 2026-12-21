@@ -9,7 +9,8 @@ import {
   getWhoisService,
   fetchCloudflareDomainsInfo,
   fetchDomainInfo,
-  collectDomainsForDigest
+  collectDomainsForDigest,
+  resolveMarketItems
 } from './state.js';
 import { testCloudflareApi } from './services/cloudflare.js';
 import { FreeDomainManager, LOOKUP_ENDPOINTS, DEFAULT_SUFFIXES } from './managers/free-domain.js';
@@ -315,9 +316,15 @@ function countEnvAccounts(env) {
   }
 }
 
+const API_JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff'
+};
+
 function jsonOk(message, extra) {
   return new Response(JSON.stringify({ success: true, message, ...(extra || {}) }), {
-    headers: { 'Content-Type': 'application/json' }
+    headers: API_JSON_HEADERS
   });
 }
 
@@ -332,7 +339,7 @@ function jsonError(error, status = 400) {
   const message = (error && (error.userMessage || error.message)) || '操作失败';
   return new Response(JSON.stringify({ error: message, field: error && error.field }), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: API_JSON_HEADERS
   });
 }
 
@@ -707,7 +714,7 @@ export async function handleNotifyApi(request) {
 
 // 自定义域名管理API
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const JSON_HEADERS = API_JSON_HEADERS;
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -1114,7 +1121,7 @@ export function htmlResponse(request, html, options = {}) {
   const isPublic = options.public === true;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': isPublic ? 'public, max-age=60, must-revalidate' : 'private, no-cache, must-revalidate',
+    'Cache-Control': isPublic ? 'public, max-age=60, stale-while-revalidate=300' : 'private, no-cache, must-revalidate',
     'ETag': etag,
     ...SECURITY_HEADERS,
     ...(isPublic ? {} : { Vary: 'Cookie' })
@@ -1165,7 +1172,7 @@ export async function handleFrontend(request, env, ctx) {
     // 已登录的人仍然直接进面板 —— 站主自己点首页不该被踢回展示页。
     if (!loggedIn) {
       const kv = appState.env ? appState.env.DOMAIN_INFO : null;
-      const market = await loadMarketConfig(kv);
+      const market = appState.marketConfig || await loadMarketConfig(kv);
       // 跳转不带缓存：以前出过「改了跳转规则、浏览器还按老结果跳」的情况，
       // 一个 no-store 省掉一整轮「是不是没部署成功」的排查
       const go = to => new Response(null, {
@@ -1196,8 +1203,7 @@ export async function handleFrontend(request, env, ctx) {
 
     // 概览页要展示精选域名，访客也得看得到 —— 米表内容本来就对所有人公开，
     // 这里给访客的同样是归一化后的条目，没有额外字段。
-    // loadMarketConfig 走 KV 缓存，不会为这一屏多打一次请求
-    const market = await loadMarketConfig(appState.env ? appState.env.DOMAIN_INFO : null);
+    const market = appState.marketConfig || await loadMarketConfig(appState.env ? appState.env.DOMAIN_INFO : null);
 
     return htmlResponse(request, generateHTML(domainsWithInfo, false, { pending, market }));
   } catch (error) {
@@ -1230,7 +1236,7 @@ function marketProviders() {
 export async function handleMarket(request, env, ctx) {
   try {
     const kv = appState.env ? appState.env.DOMAIN_INFO : null;
-    const config = await loadMarketConfig(kv);
+    const config = appState.marketConfig || await loadMarketConfig(kv);
 
     if (!config.enabled || !config.entries.length) {
       return htmlResponse(request, marketEmptyHtml({
@@ -1243,21 +1249,9 @@ export async function handleMarket(request, env, ctx) {
       }), { public: true });
     }
 
-    const wanted = new Set(config.entries.map(e => e.name));
-    const zones = await fetchCloudflareDomainsInfo();
-    const picked = zones.filter(z => wanted.has(String(z.name || '').toLowerCase()));
-    const { domains: infos } = await fetchDomainInfo(picked, { budgetMs: 3000 });
-    const byName = new Map(infos.map(d => [d.name, d]));
-
-    // 白名单组装：只把两个日期接上去，别的字段一个都不带
-    const items = config.entries.map(entry => {
-      const info = byName.get(entry.name) || {};
-      return {
-        ...entry,
-        registrationDate: info.registrationDate || null,
-        expirationDate: info.expirationDate || null
-      };
-    });
+    // 零同步外网请求：直接按米表白名单从本地 KV（custom_domains + whois 缓存）拼出日期，
+    // 缺失项在 ctx.waitUntil 里后台补查，彻底解决首页因上游超时阻塞数十秒的问题
+    const items = await resolveMarketItems(config.entries, ctx);
 
     return htmlResponse(request, marketHtml({
       project: PROJECT,
@@ -1307,6 +1301,17 @@ export async function handleMarketApi(request) {
 
     const body = await request.json();
     const config = await saveMarketConfig(kv, body && body.config ? body.config : body);
+    appState.marketConfig = config;
+
+    // 主动失效公开米表的 Workers 边缘缓存，让后台保存立即对访客可见
+    try {
+      if (typeof caches !== 'undefined' && caches.default) {
+        const origin = new URL(request.url).origin;
+        await caches.default.delete(new Request(origin + '/market', { method: 'GET' }));
+      }
+    } catch {
+      // 忽略边缘缓存清理失败
+    }
 
     const audit = getAuditLogger(appState.env);
     if (audit) {
@@ -1762,10 +1767,13 @@ export async function handleApiUpdate(request) {
     });
 
   } catch (error) {
+    if (error instanceof ValidationError) {
+      return jsonError(error, 400);
+    }
     console.error("API更新处理异常:", error);
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
-      headers: { "Content-Type": "application/json" }
+      headers: API_JSON_HEADERS
     });
   }
 }

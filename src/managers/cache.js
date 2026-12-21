@@ -60,18 +60,20 @@ export class CacheManager {
 
       // 免费域名兜底值陈旧检查：该后缀已配置实时查询接口，但缓存里还是
       // 'Auto-Renewal' 占位（说明是升级前的旧缓存），主动失效重查一次。
-      // 已尝试过实时查询的（liveLookup / lookupError / lookupSkipped / probeState）
-      // 不再重复，避免第三方接口故障时每次读缓存都触发一次失败查询。
-      //
-      // probeState 必须算进"已尝试过"：新平台回 unsupported 时也会留下
-      // Auto-Renewal 占位，漏了这个条件就变成"每次刷新都打一次接口"，
-      // 而且是必然失败的那种
+      // 已尝试过对应接口的（liveLookup / lookupError / lookupSkipped / lookupType 匹配）
+      // 不再重复，避免第三方接口故障或 S.eus 真实返回 unsupported 时每次刷新都打接口；
+      // 而升级前“根本没有接口”时写下的无 lookupType 的 unsupported 缓存会在接入接口后自动失效重查一次。
       const freeEntry = appState.freeDomainManager?.getInfo(domain);
+      const triedThisLookup = Boolean(
+        domainData.liveLookup ||
+        domainData.lookupError ||
+        domainData.lookupSkipped ||
+        (freeEntry && freeEntry.lookup && domainData.lookupType === freeEntry.lookup.type)
+      );
       if (
         freeEntry && freeEntry.lookup &&
         domainData.expirationDate === 'Auto-Renewal' &&
-        !domainData.liveLookup && !domainData.lookupError && !domainData.lookupSkipped &&
-        !domainData.probeState
+        !triedThisLookup
       ) {
         logger.info('免费域名缓存为兜底值,重新查询', { domain, type: freeEntry.lookup.type });
         await this.delete(domain);

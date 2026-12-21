@@ -16,12 +16,12 @@ html[data-theme="dark"]{
 }
 html[data-theme="light"]{
   --bg:#F5F7FA;--surface:#FFFFFF;--surface-2:#F7F9FC;--border:#E4EAF2;--border-2:#D3DDEA;
-  --text:#0E1A2B;--text-2:#586A7E;--text-3:#6B7B8E;--accent:#2563EB;--accent-soft:rgba(37,99,235,.08);
+  --text:#0E1A2B;--text-2:#4B5C70;--text-3:#59687A;--accent:#2563EB;--accent-soft:rgba(37,99,235,.08);
   --danger:#DC2626;--danger-soft:rgba(220,38,38,.08);
   --grid:rgba(15,26,43,.04);--glow1:rgba(37,99,235,.10);
   color-scheme:light;
 }
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased;display:grid;place-items:center;padding:24px;position:relative;overflow:hidden}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 86px;position:relative;overflow-x:hidden;overflow-y:auto}
 body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%)}
 body::after{content:'';position:fixed;width:900px;height:900px;left:50%;top:-420px;transform:translateX(-50%);background:radial-gradient(circle,var(--glow1),transparent 62%);pointer-events:none}
 .wrap{position:relative;z-index:1;width:100%;max-width:400px}
@@ -62,6 +62,7 @@ button.submit[disabled]{opacity:.7;cursor:default}
 .shake{animation:shake .32s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @media(max-width:420px){.card{padding:24px 20px 20px}}
+@media(max-height:620px){body{justify-content:flex-start;padding:48px 20px 24px}.site-foot.fixed{position:static;margin-top:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 

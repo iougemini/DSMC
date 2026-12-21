@@ -7,6 +7,7 @@ import {
   isPermanentDate,
   daysUntil,
   buildExpiryDigest,
+  buildHealthDigest,
   normalizeChannelConfig,
   interpretResponse,
   NotificationService,
@@ -129,6 +130,24 @@ describe('通知：到期摘要', () => {
   it('空输入不抛异常', () => {
     const digest = buildExpiryDigest(null, {}, NOW);
     assert.equal(digest.count, 0);
+  });
+
+  it('超过 maxItems 时 text、markdown 与 html 同步截断，不与末尾省略提示矛盾', () => {
+    const digest = buildExpiryDigest(DOMAINS, { daysBefore: 30, maxItems: 2 }, NOW);
+    assert.equal(digest.count, 3);
+    assert.deepEqual(digest.names, ['expired.com', 'week.com']);
+    assert.ok(!digest.text.includes('month.com'), 'text 不应包含被截断的第 3 条域名');
+    assert.ok(!digest.markdown.includes('month.com'), 'markdown 不应包含被截断的第 3 条域名');
+    assert.match(digest.text, /另有 1 个域名未列出/);
+    assert.match(digest.markdown, /另有 1 个域名未列出/);
+  });
+
+  it('buildHealthDigest 支持自定义时区偏移，不再写死 UTC+8', () => {
+    const alerts = [{ name: 'bad.com', level: 'danger', problems: [{ kind: 'dns', label: '解析丢失' }] }];
+    const utc0 = buildHealthDigest(alerts, NOW, 0);
+    const utc8 = buildHealthDigest(alerts, NOW, 8);
+    assert.match(utc0.text, /2026-10-21 10:00 \(UTC\+0\)/);
+    assert.match(utc8.text, /2026-10-21 18:00 \(UTC\+8\)/);
   });
 });
 

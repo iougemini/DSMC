@@ -64,7 +64,7 @@ export function rowHtml(d, isAdmin, opts) {
       '<button class="icon-btn" data-action="edit" data-name="' + esc(d.name) + '" title="编辑信息" aria-label="编辑信息">' + icon('edit', 14) + '</button>'
     : '<button class="icon-btn" data-action="open" data-name="' + esc(d.name) + '" title="查看详情" aria-label="查看详情">' + icon('info', 14) + '</button>';
 
-  return '<tr class="row" data-name="' + esc(d.name) + '" data-group="' + d.status.group + '" data-status="' + d.status.key + '"' +
+  return '<tr class="row" tabindex="0" data-name="' + esc(d.name) + '" data-group="' + d.status.group + '" data-status="' + d.status.key + '"' +
     (d.status.group === 'suspended' ? ' data-alert="1"' : '') +
     ' data-account="' + esc(d.account) + '" data-days="' + daysAttr(d) + '" data-registrar="' + esc(d.registrar) + '">' +
     (o.compact ? '' : '<td class="cb"><input type="checkbox" class="rowcb" data-name="' + esc(d.name) + '" aria-label="选择 ' + esc(d.name) + '"></td>') +
@@ -239,8 +239,8 @@ export function overviewView(model) {
     '<section class="card span3">' +
       '<div class="card-head"><h3>需要关注</h3><span class="sub">' + attention.length + ' 个域名</span></div>' +
       (attention.length
-        ? '<div class="table-wrap"><table class="table">' +
-            '<thead><tr><th>域名</th><th>状态</th><th class="col-opt">到期日期</th><th>剩余</th><th class="right">操作</th></tr></thead>' +
+        ? '<div class="table-wrap"><table class="table domain-table">' +
+            '<thead><tr><th>域名</th><th>状态</th><th class="col-opt">注册商</th><th class="col-opt">到期日期</th><th>剩余</th><th class="right">操作</th></tr></thead>' +
             '<tbody>' + attention.slice(0, 6).map(d => rowHtml(d, isAdmin, { compact: true })).join('') + '</tbody>' +
           '</table></div>' +
           '<div class="table-foot"><span>按紧急程度排序，仅显示前 6 个</span>' +
@@ -288,7 +288,7 @@ export function domainsView(model) {
     '</div>' +
     '<div id="tableHost">' +
       (domains.length
-        ? '<div id="tableWrap"><div class="table-wrap"><table class="table" id="domainTable">' +
+        ? '<div id="tableWrap"><div class="table-wrap"><table class="table domain-table" id="domainTable">' +
             '<thead><tr>' +
               '<th class="cb"><input type="checkbox" id="selAll" aria-label="全选当前页"></th>' +
               '<th class="sortable" data-sort="name">域名<span class="arw"></span></th>' +
@@ -347,8 +347,8 @@ export function expiringView(model) {
     '</div>' +
     groups.filter(g => g.list.length).map(g =>
       '<div class="section-head"><h2>' + g.title + '</h2><span>' + g.desc + ' · ' + g.list.length + ' 个</span></div>' +
-      '<div class="card"><div class="table-wrap"><table class="table">' +
-        '<thead><tr><th>域名</th><th>状态</th><th class="col-opt">到期日期</th><th>剩余</th><th class="right">操作</th></tr></thead>' +
+      '<div class="card"><div class="table-wrap"><table class="table domain-table">' +
+        '<thead><tr><th>域名</th><th>状态</th><th class="col-opt">注册商</th><th class="col-opt">到期日期</th><th>剩余</th><th class="right">操作</th></tr></thead>' +
         '<tbody>' + g.list.map(d => rowHtml(d, isAdmin, { compact: true })).join('') + '</tbody>' +
       '</table></div></div>').join('');
 }
@@ -1068,7 +1068,7 @@ export function aboutView(model) {
         '<div class="card-body" style="display:grid;gap:8px">' +
           link(p.COMMUNITY || '#', '交流社群', 'chat', 'niege.app') +
           '<div class="link-row static">' +
-            '<span class="link-ico">' + icon('info', 16) + '</span>' +
+            '<span class="link-ico">' + icon('wechat', 16) + '</span>' +
             '<div><b>微信公众号</b><small>' + esc(p.WECHAT || '') + '</small></div>' +
             '<button class="btn sm ghost" data-action="copy-text" data-copy="' + esc(p.WECHAT || '') + '">复制</button>' +
           '</div>' +

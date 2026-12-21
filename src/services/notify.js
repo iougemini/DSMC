@@ -123,6 +123,9 @@ export function buildExpiryDigest(domains, rules = {}, nowMs = Date.now()) {
   const month = items.filter(i => i.days > 7);
 
   const shown = items.slice(0, Math.max(1, Number(cfg.maxItems) || 60));
+  const shownExpired = shown.filter(i => i.days < 0);
+  const shownWeek = shown.filter(i => i.days >= 0 && i.days <= 7);
+  const shownMonth = shown.filter(i => i.days > 7);
   const stamp = new Date(nowMs + offset * 3600 * 1000)
     .toISOString().replace('T', ' ').slice(0, 16);
 
@@ -147,19 +150,19 @@ export function buildExpiryDigest(domains, rules = {}, nowMs = Date.now()) {
     stat,
     ''
   ];
-  if (expired.length) {
+  if (shownExpired.length) {
     textLines.push('[已过期 ' + expired.length + ']');
-    expired.forEach(i => textLines.push('· ' + line(i)));
+    shownExpired.forEach(i => textLines.push('· ' + line(i)));
     textLines.push('');
   }
-  if (week.length) {
+  if (shownWeek.length) {
     textLines.push('[7 天内到期 ' + week.length + ']');
-    week.forEach(i => textLines.push('· ' + line(i)));
+    shownWeek.forEach(i => textLines.push('· ' + line(i)));
     textLines.push('');
   }
-  if (month.length) {
+  if (shownMonth.length) {
     textLines.push('[' + daysBefore + ' 天内到期 ' + month.length + ']');
-    month.forEach(i => textLines.push('· ' + line(i)));
+    shownMonth.forEach(i => textLines.push('· ' + line(i)));
     textLines.push('');
   }
   if (items.length > shown.length) {
@@ -181,9 +184,12 @@ export function buildExpiryDigest(domains, rules = {}, nowMs = Date.now()) {
     list.forEach(i => mdLines.push('- ' + (tone === 'danger' ? '🔴 ' : tone === 'warn' ? '🟠 ' : '🟡 ') + line(i)));
     mdLines.push('');
   };
-  mdBlock('已过期', expired, 'danger');
-  mdBlock('7 天内到期', week, 'warn');
-  mdBlock(daysBefore + ' 天内到期', month, 'info');
+  mdBlock('已过期', shownExpired, 'danger');
+  mdBlock('7 天内到期', shownWeek, 'warn');
+  mdBlock(daysBefore + ' 天内到期', shownMonth, 'info');
+  if (items.length > shown.length) {
+    mdLines.push('_… 另有 ' + (items.length - shown.length) + ' 个域名未列出_');
+  }
   if (!items.length) mdLines.push('所有域名都在安全期内，无需操作。');
 
   const htmlRows = shown.map(i => {
@@ -240,9 +246,10 @@ export function buildExpiryDigest(domains, rules = {}, nowMs = Date.now()) {
  *
  * @param {Array<{name: string, level: string, problems: Array, registry?: object}>} alerts
  */
-export function buildHealthDigest(alerts, nowMs = Date.now()) {
+export function buildHealthDigest(alerts, nowMs = Date.now(), offsetHours = 8) {
   const list = Array.isArray(alerts) ? alerts.filter(a => a && a.name) : [];
-  const offset = 8;
+  const offset = Number.isFinite(Number(offsetHours)) ? Number(offsetHours) : 8;
+  const tzLabel = 'UTC' + (offset >= 0 ? '+' : '') + offset;
   const stamp = new Date(nowMs + offset * 3600 * 1000)
     .toISOString().replace('T', ' ').slice(0, 16);
 
@@ -270,7 +277,7 @@ export function buildHealthDigest(alerts, nowMs = Date.now()) {
     ? '共 ' + list.length + ' 个域名异常，其中 ' + suspended.length + ' 个已被暂停解析'
     : '共 ' + list.length + ' 个域名异常';
 
-  const textLines = ['DSMC 域名告警', '统计时间：' + stamp + ' (UTC+' + offset + ')', stat, ''];
+  const textLines = ['DSMC 域名告警', '统计时间：' + stamp + ' (' + tzLabel + ')', stat, ''];
 
   if (suspended.length) {
     textLines.push('[暂停解析 ' + suspended.length + ']');
@@ -284,7 +291,7 @@ export function buildHealthDigest(alerts, nowMs = Date.now()) {
   }
   if (!list.length) textLines.push('所有域名的解析与注册局状态均正常。');
 
-  const mdLines = ['### ' + title, '', '**' + stat + '**', '', '_统计时间：' + stamp + ' (UTC+' + offset + ')_', ''];
+  const mdLines = ['### ' + title, '', '**' + stat + '**', '', '_统计时间：' + stamp + ' (' + tzLabel + ')_', ''];
   if (suspended.length) {
     mdLines.push('**暂停解析（站点已不可用）**');
     suspended.forEach(a => mdLines.push('- 🔴 ' + line(a)));
@@ -308,7 +315,7 @@ export function buildHealthDigest(alerts, nowMs = Date.now()) {
   const html =
     '<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:640px">' +
       '<h2 style="font-size:18px;margin:0 0 6px">' + escapeHtml(title) + '</h2>' +
-      '<p style="color:#6b7280;font-size:13px;margin:0 0 16px">' + escapeHtml(stat) + '<br>统计时间：' + stamp + ' (UTC+' + offset + ')</p>' +
+      '<p style="color:#6b7280;font-size:13px;margin:0 0 16px">' + escapeHtml(stat) + '<br>统计时间：' + stamp + ' (' + tzLabel + ')</p>' +
       (list.length
         ? '<table style="width:100%;border-collapse:collapse;font-size:13px">' +
             '<thead><tr>' +

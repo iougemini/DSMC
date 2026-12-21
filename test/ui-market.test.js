@@ -579,3 +579,14 @@ test('友情链接样式与页脚样式一起下发', () => {
   assert.ok(html.includes('.site-friends{'), '缺 .site-friends 样式');
   assert.ok(html.includes('.site-foot{'), '页脚样式丢了');
 });
+
+test('微信二维码弹层按 data-kind 动态切换标题，不再写死 Telegram', () => {
+  const qr = 'https://img.example.com/wx-qr.png';
+  const html = render([ITEM], { ...CONFIG, contact: { wechat: qr, email: '', telegram: '', community: '' } });
+
+  assert.match(html, /data-kind="wechat"[^>]*data-qr="https:\/\/img\.example\.com\/wx-qr\.png"/);
+  assert.match(html, /id="qrcard"/);
+  assert.match(html, /id="qrtip"/);
+  assert.match(html, /微信二维码/);
+  assert.match(html, /扫码在微信里添加，或长按识别/);
+});

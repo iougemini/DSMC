@@ -227,10 +227,6 @@ export function validateConfig() {
     errors.push('CF_API_KEYS 和 USERNAMES 数量不匹配');
   }
 
-  if (!appState.ACCESS_PASSWORD && !appState.ACCESS_PASSWORD_HASH) {
-    errors.push('ACCESS_PASSWORD 未配置');
-  }
-
   if (!appState.ADMIN_PASSWORD && !appState.ADMIN_PASSWORD_HASH) {
     errors.push('ADMIN_PASSWORD 未配置');
   }

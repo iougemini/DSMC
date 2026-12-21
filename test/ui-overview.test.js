@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeDomains, buildStats } from '../src/ui/data.js';
-import { overviewView } from '../src/ui/views.js';
+import { overviewView, expiringView } from '../src/ui/views.js';
 import { renderPage } from '../src/ui/shell.js';
 
 const PROJECT = {
@@ -187,4 +187,31 @@ describe('侧栏分组标题', () => {
     assert.ok(html.includes('>管理</div>'));
     assert.ok(html.includes('>设置</span>') || html.includes('设置'));
   });
+
+  it('顶栏提供窄屏主题切换按钮（.topbar-theme）', () => {
+    const html = page(true);
+    assert.match(html, /class="btn ghost icon topbar-theme"[^>]*data-action="toggle-theme"/);
+  });
+});
+
+describe('概览与续费表：列头与数据列严格对齐', () => {
+  const soonDomains = normalizeDomains([
+    { name: 'soon.com', registrar: 'Cloudflare', registrationDate: '2022-01-01', expirationDate: '2026-12-25' }
+  ]);
+  const model = { domains: soonDomains, stats: buildStats(soonDomains), isAdmin: true, market: null };
+
+  for (const [label, renderFn] of [['概览需要关注表', overviewView], ['续费表', expiringView]]) {
+    it(`${label} 表头与行单元格同为 6 列，包含注册商并标有 domain-table`, () => {
+      const html = renderFn(model);
+      const tbl = html.match(/<table class="table domain-table">([\s\S]*?)<\/table>/);
+      assert.ok(tbl, `${label} 缺少 .domain-table`);
+      const thead = tbl[1].match(/<thead><tr>([\s\S]*?)<\/tr><\/thead>/)[1];
+      const firstRow = tbl[1].match(/<tr class="row"[\s\S]*?<\/tr>/)[0];
+      const thCount = (thead.match(/<th\b/g) || []).length;
+      const tdCount = (firstRow.match(/<td\b/g) || []).length;
+      assert.equal(thCount, 6, `${label} 表头应为 6 列`);
+      assert.equal(tdCount, 6, `${label} 数据行应为 6 列`);
+      assert.ok(thead.includes('注册商'), `${label} 表头应包含注册商列`);
+    });
+  }
 });

@@ -27,7 +27,7 @@ html[data-theme="dark"]{
 html[data-theme="light"]{
   --bg:#F5F7FA;--bg-2:#FFFFFF;--surface:#FFFFFF;--surface-2:#F7F9FC;--surface-3:#EDF1F7;
   --border:#E4EAF2;--border-2:#D3DDEA;
-  --text:#0E1A2B;--text-2:#586A7E;--text-3:#6B7B8E;
+  --text:#0E1A2B;--text-2:#4B5C70;--text-3:#59687A;
   --accent:#2563EB;--accent-2:#1D4ED8;--accent-soft:rgba(37,99,235,.08);
   --ok:#0E9F6E;--ok-soft:rgba(14,159,110,.10);
   --warn:#B45309;--warn-soft:rgba(245,158,11,.14);
@@ -83,7 +83,7 @@ h1,h2,h3,h4,p{margin:0}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .rail-foot{margin-top:auto;display:grid;gap:10px}
 .theme-toggle{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--surface-2);border:1px solid var(--border);padding:3px;border-radius:9px}
-.theme-toggle button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0;border-radius:6px;font-size:11.5px;color:var(--text-3);transition:all var(--t)}
+.theme-toggle button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0;border-radius:6px;font-size:11.5px;color:var(--text-3);transition:background var(--t),color var(--t)}
 .theme-toggle button.on{background:var(--surface-3);color:var(--text)}
 .user{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px}
 .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#7C5CFF,#4C8DFF);display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;flex:none}
@@ -95,6 +95,10 @@ h1,h2,h3,h4,p{margin:0}
 .topbar h1{font-size:16.5px;font-weight:600;letter-spacing:-.015em}
 .topbar p{margin-top:2px;font-size:11.5px;color:var(--text-3)}
 .topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.topbar-theme{display:none}
+.topbar-theme .sun{display:none}
+html[data-theme="light"] .topbar-theme .sun{display:block}
+html[data-theme="light"] .topbar-theme .moon{display:none}
 .content{padding:20px 26px 8px;width:100%;max-width:1560px;margin:0 auto;flex:1 1 auto}
 
 /* Buttons */
@@ -106,7 +110,7 @@ h1,h2,h3,h4,p{margin:0}
 .btn.ghost:hover{background:var(--surface-2)}
 .btn.sm{height:28px;padding:0 10px;font-size:12px;border-radius:7px}
 .btn.icon{width:34px;padding:0}
-.icon-btn{width:28px;height:28px;border-radius:7px;display:inline-grid;place-items:center;color:var(--text-3);transition:all var(--t)}
+.icon-btn{width:28px;height:28px;border-radius:7px;display:inline-grid;place-items:center;color:var(--text-3);transition:background var(--t),color var(--t)}
 .icon-btn:hover{background:var(--surface-3);color:var(--text)}
 
 /* Cards */
@@ -178,7 +182,8 @@ h1,h2,h3,h4,p{margin:0}
 /* Table */
 .table-wrap{overflow-x:auto}
 .table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
-.table thead th{text-align:left;font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--border);white-space:nowrap}
+.table thead th{text-align:left;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--text-3);padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--border);white-space:nowrap}
+.table thead th.right{text-align:right}
 .table thead th.sortable{cursor:pointer;user-select:none}
 .table thead th.sortable:hover{color:var(--text-2)}
 .table thead th .arw{display:inline-block;margin-left:4px;opacity:.55;font-size:9px}
@@ -222,7 +227,7 @@ tr:hover .rowact{opacity:1}
 .search kbd{font:inherit;font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--border-2);color:var(--text-3);background:var(--surface)}
 .search:focus-within{border-color:rgba(76,141,255,.55);box-shadow:0 0 0 3px var(--accent-soft)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-2);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:all var(--t)}
+.chip{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-2);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:background var(--t),color var(--t),border-color var(--t)}
 .chip:hover{background:var(--surface-2);color:var(--text)}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .chip[data-group="suspended"]{border-color:rgba(251,113,133,.45);color:var(--danger)}
@@ -414,6 +419,7 @@ textarea.input{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line
   .rail{padding:14px 10px;align-items:center}
   .brand{padding:2px 0 14px}
   .brand div,.nav-item span,.nav-item .badge,.rail-foot .theme-toggle,.user div,.nav-label{display:none}
+  .topbar-theme{display:inline-flex}
   .nav-item{justify-content:center;padding:10px 0}
   .user{justify-content:center}
   .hero{grid-template-columns:1fr}
@@ -424,9 +430,8 @@ textarea.input{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line
   .app{grid-template-columns:1fr}
   .rail{position:fixed;top:auto;bottom:0;left:0;right:0;height:60px;flex-direction:row;justify-content:space-around;align-items:center;padding:0 8px;border-right:0;border-top:1px solid var(--border);background:var(--bg-2);z-index:30}
   .brand,.rail-foot,.nav-label{display:none}
-  .nav-item{flex-direction:column;gap:3px;font-size:9px;padding:6px 2px;width:auto;flex:1;min-width:0}
-  .nav-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .nav-item span{display:block}
+  .nav-item{flex-direction:column;gap:3px;font-size:10.5px;padding:6px 2px;width:auto;flex:1;min-width:0}
+  .nav-item span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .nav-item .badge{display:none}
   .main{padding-bottom:60px}
   .topbar{padding:12px 16px}
@@ -443,13 +448,17 @@ textarea.input{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line
   .field{max-width:none;flex:1}
   .table .col-opt{display:none}
   .table .cb{display:none}
-  .table th.right,.table td.right{display:none}
-  .table tbody td{padding:10px 8px}
-  .table thead th{padding:8px}
+  /* 只隐藏域名表（点行即可开抽屉）的右侧操作列；账户/DNSHE/通知/免费域名表必须保留操作按钮 */
+  .domain-table th.right,.domain-table td.right{display:none}
+  .domain-table .favi{display:none}
+  .domain-table .dom{max-width:calc(100vw - 210px)}
+  .table tbody td{padding:9px 7px}
+  .table thead th{padding:8px 7px}
+  .domain-table tbody td:nth-last-child(2),.domain-table thead th:nth-last-child(2){padding-right:10px;white-space:nowrap}
   .meter{display:none}
-  .meter-cell{min-width:auto;gap:0}
-  .meter-cell b{min-width:auto;text-align:left}
-  #btnAdd{width:34px;padding:0;font-size:0}
+  .meter-cell{min-width:auto;gap:0;justify-content:flex-end}
+  .meter-cell b{min-width:auto;text-align:right;font-size:11.5px}
+  #btnAdd{width:34px;padding:0;gap:0;font-size:0}
   #btnAdd svg{margin:0}
   .toasts{left:14px;right:14px;bottom:74px;max-width:none}
   .bulkbar{left:14px;right:14px;transform:translate(0,90px);bottom:70px}
@@ -469,12 +478,15 @@ html.no-scroll,body.no-scroll{overflow:hidden}
   .pager button{min-width:32px;height:32px}
 }
 
-/* 窄屏顶栏：副标题挤占按钮空间，直接收起来 */
+/* 窄屏顶栏：副标题与次要文字收起来，避免 390px 下挤压标题或触发横向溢出 */
 @media (max-width:520px){
-  .topbar{padding:11px 14px;gap:10px}
+  .topbar{padding:10px 12px;gap:8px}
   .topbar p{display:none}
-  .topbar h1{font-size:15.5px}
-  .topbar-actions{gap:6px}
+  .topbar h1{font-size:15.5px;white-space:nowrap}
+  .topbar-actions{gap:4px;flex:none}
+  .topbar-actions .btn{height:32px}
+  .topbar-actions .btn.icon,#btnAdd,#btnMarket{width:32px;padding:0;gap:0;font-size:0}
+  #btnMarket svg{margin:0}
 }
 
 /* 窄屏的 13 周柱状图：默认间距和字号会把最后两根柱子挤出卡片 */

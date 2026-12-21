@@ -247,7 +247,7 @@ export class CloudflareFetcher {
             "Authorization": `Bearer ${api_key}`,
             "Content-Type": "application/json"
           },
-          signal: AbortSignal.timeout(30000)
+          signal: AbortSignal.timeout(12000)
         });
 
         if (!response.ok) {

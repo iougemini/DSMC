@@ -21,6 +21,7 @@ import { resolveAccounts } from './managers/accounts-store.js';
 import { loadDnsheCredentials } from './managers/dnshe-store.js';
 import { loadSettingsWithMeta, applySettings } from './managers/settings-store.js';
 import { loadNotifyConfig, loadNotifyState } from './managers/notify-store.js';
+import { loadMarketConfig } from './managers/market-store.js';
 import { WhoisService } from './services/whois.js';
 import { FreeDomainLookup, isPermanentDate } from './services/free-domain-lookup.js';
 import { mergeCustomDomainRecord } from './services/domain-merge.js';
@@ -41,15 +42,20 @@ export async function initConfig(env) {
   // ── 1. 设置（密码 / 代理 / 查询节奏）────────────────────────────
   // KV 明确写过的字段优先，其次环境变量，最后代码默认值
   //
-  // 这五份配置互不依赖（都只读 KV / env），串行读等于把 KV 的往返延迟
-  // 叠加五次。并行读之后冷启动少几十毫秒，而这几毫秒是页面首字节的一部分。
-  const [settingsResult, accountsResult, dnsheAll, notifyConfig, notifyState] = await Promise.all([
+  // 这七份配置互不依赖（都只读 KV / env 且各自带 60s 内存缓存），一次并行读完
+  // 取代原先 initConfig → initManagers → handleFrontend/handleMarket 的三轮串行 KV 瀑布。
+  const [settingsResult, accountsResult, dnsheAll, notifyConfig, notifyState, freeDomainEntries, marketConfig] = await Promise.all([
     loadSettingsWithMeta(kv),
     resolveAccounts(kv, env),
     loadDnsheCredentials(kv),
     loadNotifyConfig(kv),
-    loadNotifyState(kv)
+    loadNotifyState(kv),
+    loadFreeDomainEntries(kv),
+    loadMarketConfig(kv)
   ]);
+
+  appState.freeDomainEntries = freeDomainEntries;
+  appState.marketConfig = marketConfig;
 
   const { settings, explicit } = settingsResult;
   appState.settings = settings;
@@ -171,20 +177,21 @@ export async function initManagers() {
   }
 
   // 免费域名白名单：内置表 < 环境变量 FREE_DOMAIN_SUFFIXES < KV config:free-domains
-  // KV 层可以在「免费域名」页面直接改，60 秒内生效，不需要重新部署
-  const kvEntries = await loadFreeDomainEntries(kv);
+  // 复用 initConfig 已并发读好的 freeDomainEntries，避免再多等一轮串行 KV 往返
+  const kvEntries = Array.isArray(appState.freeDomainEntries)
+    ? appState.freeDomainEntries
+    : await loadFreeDomainEntries(kv);
   appState.freeDomainManager = new FreeDomainManager({
     overrides: appState.env ? appState.env.FREE_DOMAIN_SUFFIXES : undefined,
     kvEntries
   });
   appState.customDomainManager = new CustomDomainManager(kv);
 
-  // 按当前 KV 绑定直接替换服务实例，避免先置 null 给同 isolate 并发请求留出空窗期
+  // 按需延迟初始化 WhoisService（重定向/登录/静态页根本用不到它），避免每次请求重复实例化刷日志
   appState.whoisService = null;
   appState.cloudflareFetcher = new CloudflareFetcher(appState.apiKeyManager, kv);
   appState.rateLimiter = null;
   appState.auditLogger = null;
-  getWhoisService();
 }
 
 export async function cleanupKV() {
@@ -317,6 +324,14 @@ export async function fetchDomainInfo(domains, options = {}) {
     : Infinity;
   const deadline = budgetMs === Infinity ? Infinity : Date.now() + budgetMs;
   const overBudget = () => Date.now() > deadline;
+  // 有渲染预算时，把剩余时间透传给单次查询，防止最后一条发出去的请求
+  // 按 30s×3 重试卡住整个首屏（曾把 4s 预算拖成 39s）
+  const queryOpts = () => {
+    if (overBudget()) return { cacheOnly: true };
+    if (budgetMs === Infinity) return { cacheOnly: false };
+    const remaining = Math.max(800, Math.min(3500, deadline - Date.now()));
+    return { cacheOnly: false, timeoutMs: remaining, maxRetries: 1 };
+  };
 
   logger.info('开始处理域名信息', { count: domains.length, budgetMs });
 
@@ -389,7 +404,7 @@ export async function fetchDomainInfo(domains, options = {}) {
 
     if (!manualOnly) {
       try {
-        live = await (whoisService || getWhoisService()).query(domain.name, { cacheOnly: overBudget() });
+        live = await (whoisService || getWhoisService()).query(domain.name, queryOpts());
       } catch (error) {
         logger.warn('自定义域名查询失败', { domain: domain.name, error: error.message });
       }
@@ -431,7 +446,7 @@ export async function fetchDomainInfo(domains, options = {}) {
         // 失败则回退到注册表元数据。这里直接采信它的返回值，不再用 freeInfo 覆盖，
         // 否则实时查到的 expirationDate 会被 'Auto-Renewal' 顶掉。
         const service = whoisService || getWhoisService();
-        const whoisInfo = await service.query(domain.name, { cacheOnly: overBudget() });
+        const whoisInfo = await service.query(domain.name, queryOpts());
         const freeInfo = freeManager.getInfo(domain.name);
 
         processedDomain = {
@@ -729,4 +744,78 @@ export async function collectDomainsForDigest(options = {}) {
   });
 
   return out;
+}
+
+/**
+ * 公开米表页专用域名日期解析：彻底零同步外网请求。
+ *
+ * 之前的实现先拉全量 Cloudflare Zones（可能触发 30s API 超时），再调用
+ * fetchDomainInfo 把全站所有自定义域名也拖进 WHOIS 实时查询，导致冷缓存下
+ * 公开首页直接卡死 39 秒。
+ *
+ * 这里只做三件事：
+ *   1. 读一次 custom_domains（取手工修正/自定义域名的日期）
+ *   2. 并发读米表这几个条目的 whois_<domain> 缓存（纯 KV，不发外网请求）
+ *   3. 缺失缓存的条目交给 ctx.waitUntil 在后台异步补查，首屏立即吐出
+ */
+export async function resolveMarketItems(entries, ctx) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (!list.length) return [];
+
+  const customManager = appState.customDomainManager;
+  const cache = appState.cacheManager;
+  const freeManager = appState.freeDomainManager;
+
+  // custom_domains 只需要读一次 KV；同时并发读全部米表条目的 WHOIS 缓存
+  const [, cachedList] = await Promise.all([
+    customManager ? customManager.loadFromKV().catch(() => {}) : Promise.resolve(),
+    Promise.all(list.map(entry => {
+      if (!cache || !entry || !entry.name) return Promise.resolve(null);
+      return cache.get(entry.name).catch(() => null);
+    }))
+  ]);
+
+  const missingNames = [];
+  const items = list.map((entry, idx) => {
+    const custom = customManager ? customManager.getDomain(entry.name) : null;
+    const cached = cachedList[idx];
+    const freeInfo = freeManager ? freeManager.getInfo(entry.name) : null;
+
+    let info;
+    if (custom) {
+      info = mergeCustomDomainRecord(custom, cached, freeInfo);
+      if (custom.autoUpdateWhois !== false && !cached) {
+        missingNames.push(entry.name);
+      }
+    } else if (cached) {
+      info = cached;
+    } else {
+      info = freeInfo || {};
+      missingNames.push(entry.name);
+    }
+
+    return {
+      ...entry,
+      registrationDate: info.registrationDate || null,
+      expirationDate: info.expirationDate || null
+    };
+  });
+
+  // 缺失日期的米表域名在后台悄悄补查写进 KV，下次访问就有日期，绝不阻塞当前访客
+  if (missingNames.length && ctx && typeof ctx.waitUntil === 'function') {
+    const service = getWhoisService();
+    if (service) {
+      ctx.waitUntil((async () => {
+        for (const name of missingNames.slice(0, 12)) {
+          try {
+            await service.query(name, { timeoutMs: 8000, maxRetries: 1 });
+          } catch (error) {
+            logger.warn('米表后台补查失败', { domain: name, error: error.message });
+          }
+        }
+      })());
+    }
+  }
+
+  return items;
 }

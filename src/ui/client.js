@@ -290,6 +290,15 @@ export function clientScript() {
     if (st.key === 'error') {
       return '<div class="callout danger">' + ICO.alert + '<div><b>WHOIS 查询失败</b><br>' + esc(d.whoisError || d.lookupError || '请点击下方「刷新 WHOIS」重试。') + '</div></div>';
     }
+    if (st.key === 'unregistered') {
+      return '<div class="callout danger">' + ICO.alert + '<div><b>注册局无记录</b><br>注册局或服务商平台明确返回未注册。若这是你正在使用的域名，请尽快核查是否已释放或归属异常。</div></div>';
+    }
+    if (st.key === 'pending') {
+      return '<div class="callout info">' + ICO.info + '<div><b>正在后台查询</b><br>页面渲染时未及等待全部接口返回，系统正在后台补查，稍后刷新页面或点击下方「刷新 WHOIS」即可查看。</div></div>';
+    }
+    if (st.key === 'no-interface') {
+      return '<div class="callout info">' + ICO.info + '<div><b>该后缀暂不支持自动查询</b><br>此后缀暂无可用的公开 WHOIS/RDAP 接口（或未配置 WHOIS 代理），重试不会返回新结果，建议点击「补充信息」手工填写到期日。</div></div>';
+    }
     if (st.days === null) {
       return '<div class="callout warn">' + ICO.alert + '<div><b>缺少到期信息</b><br>建议补充到期日期，否则无法参与续费提醒。</div></div>';
     }
@@ -1120,6 +1129,10 @@ export function clientScript() {
 
       if (action === 'close-drawer') { closeDrawer(); return; }
       if (action === 'close-modal') { closeModal(); return; }
+      if (action === 'toggle-theme') {
+        setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+        return;
+      }
 
       // 米表：开关类按钮就地翻转，保存时统一收集
       if (action === 'mk-toggle') {
@@ -1544,6 +1557,11 @@ export function clientScript() {
       return;
     }
     var tag = document.activeElement ? document.activeElement.tagName : '';
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('tr.row')) {
+      e.preventDefault();
+      openDrawer(e.target.getAttribute('data-name'));
+      return;
+    }
     if (e.key === '/' && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(tag) === -1) {
       e.preventDefault();
       showView('domains');

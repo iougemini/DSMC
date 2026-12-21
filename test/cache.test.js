@@ -5,6 +5,8 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CacheManager } from '../src/managers/cache.js';
+import { FreeDomainManager } from '../src/managers/free-domain.js';
+import { appState } from '../src/app-state.js';
 import { CONFIG } from '../src/config.js';
 import { fakeKV } from './_fake-kv.js';
 
@@ -89,5 +91,47 @@ describe('CacheManager', () => {
     await cache.get('m.us.ci');            // 进内存层
     await cache.clearWhere(d => d.endsWith('us.ci'));
     assert.equal(cache.getStats().memCacheSize, 0);
+  });
+
+  test('升级接入新接口后，旧的无 lookupType 兜底缓存会自动失效重查', async () => {
+    const prevFree = appState.freeDomainManager;
+    appState.freeDomainManager = new FreeDomainManager();
+    try {
+      const kv = fakeKV();
+      const cache = new CacheManager(kv);
+      // 模拟接入 Yunamo 接口前写下的旧兜底缓存（没有 lookupType）
+      await cache.set('demo.loc.cc', {
+        registrar: 'Yunamo',
+        expirationDate: 'Auto-Renewal',
+        probeState: 'unsupported'
+      });
+      cache.memCache.clear();
+
+      assert.equal(await cache.get('demo.loc.cc'), null, '旧的无 lookupType 兜底缓存应失效以便触发 Yunamo 查询');
+    } finally {
+      appState.freeDomainManager = prevFree;
+    }
+  });
+
+  test('已尝试过当前接口（lookupType 匹配）的兜底缓存正常命中，不重复打接口', async () => {
+    const prevFree = appState.freeDomainManager;
+    appState.freeDomainManager = new FreeDomainManager();
+    try {
+      const kv = fakeKV();
+      const cache = new CacheManager(kv);
+      await cache.set('demo.loc.cc', {
+        registrar: 'Yunamo',
+        expirationDate: 'Auto-Renewal',
+        probeState: 'unsupported',
+        lookupType: 'yunamo'
+      });
+      cache.memCache.clear();
+
+      const hit = await cache.get('demo.loc.cc');
+      assert.ok(hit, 'lookupType 匹配时应正常命中缓存');
+      assert.equal(hit.lookupType, 'yunamo');
+    } finally {
+      appState.freeDomainManager = prevFree;
+    }
   });
 });

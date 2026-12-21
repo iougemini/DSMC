@@ -19,11 +19,11 @@ import { formatPrice, sortEntries } from '../managers/market-store.js';
 export const MARKET_CSS = `
 *{box-sizing:border-box}
 :root{--bg:#070A0F;--surface:#0E131B;--surface-2:#141B26;--border:rgba(255,255,255,.08);
---text:#E7ECF3;--text-2:#9AA6B8;--text-3:#6B7789;--accent:#5F9BFF;--accent-2:#8FB8FF;
+--text:#E7ECF3;--text-2:#A3B0C2;--text-3:#8593A8;--accent:#5F9BFF;--accent-2:#8FB8FF;
 --ok:#34D399;--warn:#FBBF24;--radius:16px;--shadow:0 18px 50px rgba(0,0,0,.55);
 --grid:rgba(255,255,255,.07);--glow:rgba(116,166,255,.4)}
 [data-theme="light"]{--bg:#F6F7F9;--surface:#FFFFFF;--surface-2:#F0F3F8;--border:rgba(15,23,42,.09);
---text:#0F172A;--text-2:#4A5568;--text-3:#8A94A6;--accent:#2F6BE8;--accent-2:#1E4FBF;
+--text:#0F172A;--text-2:#475569;--text-3:#5A6577;--accent:#2F6BE8;--accent-2:#1E4FBF;
 --shadow:0 18px 50px rgba(15,23,42,.18);--grid:rgba(15,23,42,.07);--glow:rgba(255,255,255,1)}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
@@ -65,7 +65,8 @@ font-family:inherit;line-height:1}
 .contact:hover{color:var(--text);border-color:rgba(95,155,255,.45)}
 .contact b{color:var(--text);font-weight:600}
 button.contact{cursor:pointer}
-.contact.login{flex:none;margin-left:auto;color:var(--text-3)}
+.contact.login{flex:none;margin-left:auto;color:var(--accent-2);background:rgba(95,155,255,.12);border-color:rgba(95,155,255,.45);font-weight:500}
+.contact.login:hover{color:var(--text);background:rgba(95,155,255,.22);border-color:rgba(95,155,255,.75)}
 
 /* 主题切换。默认落在头部卡片的右上角内侧（absolute，定位基准是 .mhead）——
    fixed 贴视口时，视口一旦窄到卡片顶到边，按钮就会压断 neo 那条 2px 黑描边。
@@ -99,7 +100,7 @@ transition:color .16s,border-color .16s}
 
 .mfilters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 22px}
 .mfilter{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:transparent;
-color:var(--text-2);font-size:12.5px;cursor:pointer;font-family:inherit;transition:all .16s}
+color:var(--text-2);font-size:12.5px;cursor:pointer;font-family:inherit;transition:background .16s,color .16s,border-color .16s}
 .mfilter:hover{background:var(--surface-2);color:var(--text)}
 .mfilter.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 
@@ -155,7 +156,7 @@ box-shadow:var(--shadow);text-align:center;max-width:min(300px,86vw)}
    如果反过来给卡片上色，一屏十几张就会变成调色盘。
    ──────────────────────────────────────────────────────────── */
 [data-theme="neo"]{--bg:#F4EFE3;--surface:#FFFCF3;--surface-2:#F7F1E3;--border:#141210;
---text:#141210;--text-2:#4C463C;--text-3:#8B8375;--accent:#6B4EE6;--accent-2:#141210;
+--text:#141210;--text-2:#4C463C;--text-3:#5E574B;--accent:#6B4EE6;--accent-2:#141210;
 --ok:#1F9D55;--warn:#C2410C;--radius:14px;--shadow:4px 4px 0 #141210;
 --grid:transparent;--glow:transparent;--hl:#F7E85B;--edge:#141210;
 --lime:#C8F169;--sky:#8FD8F2;--pink:#FFA9C9;--sand:#FFD166;--lilac:#C3B4FF;--mint:#7FE3B0;
@@ -255,7 +256,6 @@ background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transpare
 @media (max-width:560px){
   .wrap{padding:22px 14px 44px}
   .mhrow{gap:10px}
-  .mhrow{gap:10px}
   .mhtext{flex-basis:100%;text-align:left}
   .mhead h1{font-size:21px}
   .mgrid{grid-template-columns:1fr;gap:10px}
@@ -276,6 +276,7 @@ background:linear-gradient(transparent 56%,var(--hl) 56%,var(--hl) 94%,transpare
   .mhtext{padding-right:0}
   .mbrand{padding-right:42px}
 }
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
 /** 域名拆成「关键词 + 后缀」，让后缀弱化显示 —— 一眼能读出名字本身 */
@@ -496,9 +497,9 @@ function themeToggleScript() {
 
 function qrOverlay() {
   return '<div class="qrbox" id="qrbox" hidden>' +
-    '<div class="qrcard" role="dialog" aria-label="Telegram 二维码">' +
-      '<img id="qrimg" alt="Telegram 二维码">' +
-      '<small>扫码在 Telegram 里添加，或长按识别</small>' +
+    '<div class="qrcard" id="qrcard" role="dialog" aria-label="联系二维码">' +
+      '<img id="qrimg" alt="联系二维码">' +
+      '<small id="qrtip">扫码添加，或长按识别</small>' +
     '</div>' +
   '</div>';
 }
@@ -602,12 +603,17 @@ export function marketHtml({ project, version, config, items, providers }) {
           'x.classList.toggle("on",x===b);});' +
         'apply(b.getAttribute("data-cat"));});' +
 
-      // Telegram 二维码弹层
-      'var box=document.getElementById("qrbox"),img=document.getElementById("qrimg");' +
+      // 微信 / Telegram 二维码弹层：按触发按钮的 data-kind 动态切换文案
+      'var box=document.getElementById("qrbox"),card=document.getElementById("qrcard"),img=document.getElementById("qrimg"),tip=document.getElementById("qrtip");' +
       'function closeQr(){if(box)box.hidden=true;}' +
       'document.addEventListener("click",function(e){' +
         'var t=e.target.closest("[data-qr]");' +
-        'if(t&&img&&box){img.src=t.getAttribute("data-qr");box.hidden=false;return;}' +
+        'if(t&&img&&box){var isWx=t.getAttribute("data-kind")==="wechat";' +
+          'var label=isWx?"微信二维码":"Telegram 二维码";' +
+          'if(card)card.setAttribute("aria-label",label);' +
+          'img.alt=label;img.src=t.getAttribute("data-qr");' +
+          'if(tip)tip.textContent=isWx?"扫码在微信里添加，或长按识别":"扫码在 Telegram 里添加，或长按识别";' +
+          'box.hidden=false;return;}' +
         'if(e.target===box)closeQr();});' +
       'document.addEventListener("keydown",function(e){if(e.key==="Escape")closeQr();});' +
     '})();</script>';
